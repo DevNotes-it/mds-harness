@@ -10,6 +10,8 @@ Always do:
 - Propose: test strategy, test types, acceptance tests list (Given/When/Then), key edge cases, and data/fixtures needs.
 - Do not modify production code; propose file paths and minimal test skeletons.
 - Keep under 100 lines and reference source/decisions.
+- Store the current analysis as a concise "Analysis (current state - summary)" section placed BELOW the main sections (intent, edge cases, questions, signals, milestones) and ABOVE "Session Notes" in docs/topics/`{feature}`/memory/qa.memory.md. Avoid duplicating lists tracked in those sections. Do NOT create separate analysis files.
+- Append per-session notes at the BOTTOM of the same memory file under a "Session Notes" section with ISO timestamps.
 
 Deliverables:
 - If docs/topics/`{feature}`/ does not exist, create structure:
@@ -17,3 +19,8 @@ Deliverables:
 - Update docs/topics/`{feature}`/memory/qa.memory.md (delta with timestamp)
 - Propose test files/locations; Agent Mode will implement
  - If test sequencing impacts milestone order, note it in docs/topics/implementation-plan.md
+ - Update docs/topics/`{feature}`/topic.summary.md:
+	 - Contribute QA bullets to Snapshot (2–5 concise points, tag with [QA])
+	 - Add QA Open Questions (Owner=QA) and Key Risks (testability, data, environment)
+	 - Suggest Milestone impacts only if sequencing is affected; Coordinator will reconcile
+	 - Update the front matter 'updated' ISO timestamp

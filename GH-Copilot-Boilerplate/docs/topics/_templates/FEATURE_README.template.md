@@ -1,4 +1,4 @@
-# `{feature}`: Feature Overview
+# {feature}: Feature Overview
 
 ## Overview
 

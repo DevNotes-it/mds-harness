@@ -31,7 +31,7 @@ code my-new-project
   - `topics/_templates/FEATURE_README.template.md` — feature‑level README template.
 - `.vscode/settings.json` — small editor defaults to keep the experience consistent.
 
-Recommended working order you can find in `docs/analysis-workflow.md`.
+Recommended working order you can find in `docs/analysis-workflow.readme.md`.
 
 ## Adaptation checklist (adjust to your stack)
 
