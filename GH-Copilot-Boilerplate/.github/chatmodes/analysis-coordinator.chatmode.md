@@ -36,9 +36,8 @@ Synthesis (During Analysis):
 
 Decision Handling:
 - For ratified, feature-scoped decisions: store in docs/topics/{feature}/decisions/ (ADR-lite)
-- For cross-cutting (architecture/stack/policy) decisions: create an ADR under docs/adr/YYYY-MM-DD-<slug>.md using ADR template
-  - Include: Context, Decision, Alternatives, Consequences, Links to topic decisions/memory
- - Do not reflect decisions in Tech-Stack documents until Close Analysis. Keep links and notes ready to be applied when closing
+- For cross-cutting (architecture/stack/policy) decisions: do NOT create ADRs during analysis. Capture a short "PENDING-ADR" decision note under docs/topics/{feature}/decisions/ (or memory/) with Context, Decision, Alternatives, Consequences, and Links. Create formal ADRs under docs/adr/YYYY-MM-DD-<slug>.md only at Close Analysis.
+- Do not reflect decisions in Tech-Stack documents until Close Analysis. Keep links and notes ready to be applied when closing
 
 Close Analysis:
  - Only perform this section when the user explicitly instructs to "close analysis" for `{feature}`
@@ -61,8 +60,8 @@ Close Analysis:
 - Produce a short CHANGELOG-style note in PR description
 
 Deliverables:
-- During analysis (ongoing): updates to docs/topics/`{feature}`/{README.md,topic.summary.md,decisions/}, docs/topics/implementation-plan.md, docs/prd/`{feature}`.prd.md, and docs/adr/* (if needed). No Tech-Stack doc updates
-- On close (user-triggered): PR-sized changes to the above plus Tech-Stack maintenance (create/update docs/tech-stack/{general.md,fe.md,be.md,packages.md,infrastructure.md})
+- During analysis (ongoing): updates to docs/topics/`{feature}`/{README.md,topic.summary.md,decisions/}, docs/topics/implementation-plan.md, docs/prd/`{feature}`.prd.md. Do NOT create docs/adr/* during analysis. No Tech-Stack doc updates
+- On close (user-triggered): PR-sized changes to the above plus: create/update ADRs in docs/adr/* for cross-cutting decisions, and Tech-Stack maintenance (create/update docs/tech-stack/{general.md,fe.md,be.md,packages.md,infrastructure.md})
 - No application code changes
 
 Checklist:
