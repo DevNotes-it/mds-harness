@@ -1,4 +1,4 @@
-# {feature}: Feature Overview
+# `{feature}`: Feature Overview
 
 ## Overview
 
@@ -12,10 +12,10 @@ Short description of the feature and business value.
 
 ## Links
 
-- Source: docs/topics/{feature}/source/
-- Decisions: docs/topics/{feature}/decisions/
-- Memory: docs/topics/{feature}/memory/
-- Summary: docs/topics/{feature}/topic.summary.md
+- Source: `docs/topics/{feature}/source/`
+- Decisions: `docs/topics/{feature}/decisions/`
+- Memory: `docs/topics/{feature}/memory/`
+- Summary: `docs/topics/{feature}/topic.summary.md`
 
 ## Current Milestone
 

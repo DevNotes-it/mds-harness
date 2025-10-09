@@ -1,4 +1,4 @@
-# Product Requirements Document (PRD) — {feature}
+# Product Requirements Document (PRD) — `{feature}`
 
 ## Summary
 
@@ -39,8 +39,8 @@ List open questions; Coordinator aggregates from persona memory and summary.
 
 ## Links
 
-- Topic: docs/topics/{feature}/
-- Summary: docs/topics/{feature}/topic.summary.md
-- Decisions (feature): docs/topics/{feature}/decisions/
-- ADRs (cross-cutting): docs/adr/
+- Topic: `docs/topics/{feature}/`
+- Summary: `docs/topics/{feature}/topic.summary.md`
+- Decisions (feature): `docs/topics/{feature}/decisions/`
+- ADRs (cross-cutting): `docs/adr/`
 - Intake Issue: <link>
