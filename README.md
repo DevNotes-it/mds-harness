@@ -36,6 +36,7 @@ Recommended working order you can find in `docs/analysis-workflow.md`.
 ## Adaptation checklist (adjust to your stack)
 
 - Update role instructions in `.github/instructions/*.instructions.md` to match your languages, frameworks, and tooling (if necessary, because it currently targets `docs/tech-stack/` which you should have always up-to-date).
+- Adjust the `applyTo` pattern in Copilot instructions (currently set to `"**/apps/web/**"`) to match your project structure. This boilerplate is designed for monorepo stack approaches, so update the path patterns accordingly.
 - Extend ADR template with any org‑specific metadata (reviewers, decision status taxonomy).
 - Wire project labels, CODEOWNERS, and workflows as needed (optional, not included by default).
 

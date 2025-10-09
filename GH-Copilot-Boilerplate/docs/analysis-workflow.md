@@ -13,7 +13,7 @@ This guide describes how we go from a new client request to an implementable, mi
 
 ## Artifact Map
 
-- Feature topic: docs/topics/{feature}/
+- Feature topic: docs/topics/`{feature}`/
   - source/: curated inputs
   - decisions/: feature-scoped decisions (ADR-lite)
   - memory/: per-persona rolling notes
@@ -21,20 +21,20 @@ This guide describes how we go from a new client request to an implementable, mi
   - README.md: per-feature overview & quick links
 - Cross-cutting decisions: docs/adr/
 - Implementation plan: docs/topics/implementation-plan.md
-- PRD: docs/prd/{feature}.prd.md
+- PRD: docs/prd/`{feature}`.prd.md
 
 ## Standard Flow
 
 1. Intake (Issue)
    - Create an issue using “Requirements • Intake (Feature-Scoped)” with Feature slug and initial sources.
 2. Start Analysis (Coordinator)
-   - Ensure docs/topics/{feature}/ structure, seed README and topic.summary.md, add entry to implementation-plan.md, create PRD (docs/prd/{feature}.prd.md) from template.
+   - Ensure docs/topics/`{feature}`/ structure, seed README and topic.summary.md, add entry to implementation-plan.md, create PRD (docs/prd/`{feature}`.prd.md) from template.
 3. Persona Passes
    - BA → Architect → QA → Cloud update their memory files and references; raise decision candidates.
 4. Synthesis (Coordinator)
    - Update topic.summary.md (Snapshot, Milestones, Open Questions, Recent Decisions, Risks). Aggregate “Questions to Business” into PRD.
 5. Decisions
-   - Feature-scoped → docs/topics/{feature}/decisions/; Cross-cutting → ADR in docs/adr/ using template.
+   - Feature-scoped → docs/topics/`{feature}`/decisions/; Cross-cutting → ADR in docs/adr/ using template.
 6. Close Analysis (Coordinator)
    - Update feature README (overview/links/current milestone), implementation-plan.md, PRD (finalized scope + answered vs outstanding questions with owners), and ensure topic.summary.md links ADRs.
 7. Implementation

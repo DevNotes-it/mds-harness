@@ -6,8 +6,8 @@ applyTo: "**/apps/api/**,**/packages/**"
 This file is intentionally minimal. Defer to the coding standards and backend tech stack docs for detailed quality expectations.
 
 Source of truth:
-- Coding standards and conventions: ../../docs/tech-stack/general.md
-- Backend tech stack and conventions: ../../docs/tech-stack/be.md
+- Coding standards and conventions: `../../docs/tech-stack/general.md`
+- Backend tech stack and conventions: `../../docs/tech-stack/be.md`
 
 QA expectations:
 - Validate API contracts align with the documented schemas (e.g., OpenAPI/Swagger where applicable).

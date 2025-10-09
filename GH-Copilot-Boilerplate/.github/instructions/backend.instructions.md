@@ -6,8 +6,8 @@ applyTo: "**/apps/api/**,**/packages/**"
 This file is intentionally minimal. Always defer to the repository coding standards and backend tech stack docs for authoritative guidance.
 
 Source of truth:
-- Coding standards and conventions: ../../docs/tech-stack/general.md
-- Backend tech stack and conventions: ../../docs/tech-stack/be.md
+- Coding standards and conventions: `../../docs/tech-stack/general.md`
+- Backend tech stack and conventions: `../../docs/tech-stack/be.md`
 
 Expectations when contributing to backend code:
 - Follow the standards in the documents above for types, validation, error handling, security, testing, and observability.

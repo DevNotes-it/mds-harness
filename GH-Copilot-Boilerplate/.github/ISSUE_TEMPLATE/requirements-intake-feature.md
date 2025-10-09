@@ -14,7 +14,7 @@ labels: requirements, intake
 
 ## Source Inputs (attach or link)
 
-- docs/topics/{feature}/source/:
+- docs/topics/`{feature}`/source/:
   - [ ] user-high-level-requirements.md
   - [ ] deep-research.md
   - [ ] Other links or files:
