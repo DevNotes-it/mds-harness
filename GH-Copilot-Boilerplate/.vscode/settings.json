@@ -5,5 +5,8 @@
     "chat.promptFilesLocations": {
         ".github/prompts": true
     },
+    "chat.modeFilesLocations": {
+        ".github/chatmodes": true
+    },
     "github.copilot.chat.codeGeneration.useInstructionFiles": true
 }
