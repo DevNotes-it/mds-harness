@@ -1,6 +1,5 @@
-```prompt
 ---
-mode: "analysis-coordinator"
+mode: analysis-coordinator
 tools: ["codebase", "search"]
 description: "Thin runner for Analysis Coordinator; defers detailed rules to chatmode."
 ---
@@ -17,4 +16,3 @@ Run:
 
 Output:
 - Minimal diffs to docs with a brief summary of files changed and rationale.
-```

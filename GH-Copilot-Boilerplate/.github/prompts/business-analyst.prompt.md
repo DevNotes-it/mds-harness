@@ -1,6 +1,5 @@
-```prompt
 ---
-mode: "business-analyst"
+mode: business-analyst
 tools: ["codebase", "search"]
 description: "Thin runner for Business Analyst; defers detailed rules to chatmode."
 ---
@@ -17,4 +16,3 @@ Run:
 
 Output:
 - Minimal diffs; brief summary of changes and rationale.
-```

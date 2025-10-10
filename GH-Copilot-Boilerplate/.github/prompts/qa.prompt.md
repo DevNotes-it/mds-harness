@@ -1,6 +1,5 @@
-```prompt
 ---
-mode: "qa"
+mode: qa
 tools: ["codebase", "search"]
 description: "Thin runner for QA; defers detailed rules to chatmode."
 ---
@@ -17,4 +16,3 @@ Run:
 
 Output:
 - Minimal diffs and concise summary; propose test file paths/skeletons only.
-```

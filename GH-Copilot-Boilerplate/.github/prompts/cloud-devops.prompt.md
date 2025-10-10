@@ -1,6 +1,5 @@
-```prompt
 ---
-mode: "cloud-devops"
+mode: cloud-devops
 tools: ["codebase", "search"]
 description: "Thin runner for Cloud/DevOps; defers detailed rules to chatmode."
 ---
@@ -17,4 +16,3 @@ Run:
 
 Output:
 - Minimal diffs; concise summary with rationale.
-```

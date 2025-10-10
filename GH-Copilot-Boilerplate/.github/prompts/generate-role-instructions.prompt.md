@@ -1,5 +1,5 @@
 ---
-mode: 'agent'
+mode: agent
 tools: ['codebase', 'search']
 description: 'Generator: role-specific Copilot instructions'
 ---

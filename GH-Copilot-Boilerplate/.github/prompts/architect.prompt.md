@@ -1,6 +1,5 @@
-```prompt
 ---
-mode: "architect"
+mode: architect
 tools: ["codebase", "search"]
 description: "Thin runner for Architect; defers detailed rules to chatmode."
 ---
@@ -17,4 +16,3 @@ Run:
 
 Output:
 - Minimal diffs; list changed files and rationale.
-```

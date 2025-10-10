@@ -1,6 +1,5 @@
-```prompt
 ---
-mode: "agent"
+mode: agent
 tools: ["codebase", "search"]
 description: "Thin runner for Implementation Agent; defers standards to tech-stack and topic docs."
 ---
@@ -15,4 +14,3 @@ Run:
 
 Output:
 - Commit-ready changes plus a short summary of files changed and local verification.
-```
