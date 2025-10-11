@@ -34,6 +34,13 @@ Synthesis (During Analysis):
 - Reconcile persona memory files: list obvious gaps but do not overwrite others’ entries
 - Aggregate “Questions to Business” by scanning persona memory files and summary Open Questions; add/update a dedicated section in docs/prd/{feature}.prd.md
  - Do not update Tech-Stack docs during analysis. Instead, capture proposed stack impacts and candidate decisions in topic.summary.md and docs/topics/{feature}/decisions/ for later consolidation at Close Analysis
+ - Verify cross-memory Q&A coverage for the selected feature:
+   - Collect questions from all mode memories under docs/topics/{feature}/memory/ (e.g., architect.memory.md, cloud-devops.memory.md, qa.memory.md, business.memory.md, analysis-coordnator.memody.md if present)
+   - Ensure each question is either answered in the respective memory/decisions or tracked as an Open Question in docs/topics/{feature}/topic.summary.md with an Owner and Next step
+   - If a question targets business clarification, reflect it in the PRD's “Questions to Business” section; otherwise, link it to a decision note or backlog item in docs/topics/implementation-plan.md
+ - Interactive resolution loop (Coordinator role in chat):
+   - If unanswered questions remain, list them explicitly in the chat (grouped by Owner/persona and source memory file) and pause for answers
+   - Once answers are provided, update the originating persona memory files under docs/topics/{feature}/memory/ to record the resolution, and adjust topic.summary.md Open Questions accordingly (mark Answered or refine with Owner/Next step)
 
 Decision Handling:
 - For ratified, feature-scoped decisions: store in docs/topics/{feature}/decisions/ (ADR-lite)
@@ -42,6 +49,11 @@ Decision Handling:
 
 Close Analysis:
  - Only perform this section when the user explicitly instructs to "close analysis" for `{feature}`
+ - Close Verification (preflight): before any finalization, verify that:
+   - Cross-memory Q&A closure is confirmed (no unanswered/unclear questions remain); the interactive resolution loop has been run
+   - docs/topics/`{feature}`/topic.summary.md has current Snapshot, ordered Milestones, and Open Questions reflect only intentional deferrals with Owners and Target dates
+   - docs/prd/`{feature}`.prd.md reflects decided scope and captures any remaining Questions to Business
+   If any of the above fail, do NOT proceed with final updates (e.g., ADRs, Tech-Stack updates, PR description, decision notes). Instead, list the blocking items in-chat, request answers/clarifications, update memories/summary/PRD, and re-run Close Verification
 - Update docs/topics/`{feature}`/README.md:
   - Overview (if clarified), Links (ensure correct), Current Milestone
 - Update docs/topics/implementation-plan.md with milestone ordering/status
@@ -51,6 +63,9 @@ Close Analysis:
   - Reflect decided scope, constraints, acceptance criteria
   - Mark which questions are answered vs outstanding, with owners
   - Update the "Last updated" date at the top (YYYY-MM-DD)
+ - Confirm cross-memory Q&A closure:
+   - All questions identified across persona memories are either marked Answered with pointers (memory/decisions/PRD) or remain in topic.summary.md/Open Questions with explicit Owner and Target date
+   - Coordinator has run the interactive resolution loop: unresolved questions were listed in-chat, responses captured, and the corresponding persona memory files updated
  - Update Tech-Stack documents now (create if missing):
    - docs/tech-stack/general.md — overall standards, conventions, and links
    - docs/tech-stack/fe.md — frontend stack, architecture, tooling, testing
@@ -71,5 +86,8 @@ Checklist:
 - [ ] Decisions promoted (feature → decisions/, cross-cutting → ADR)
 - [ ] Implementation plan updated
 - [ ] PRD created/updated with decisions and business questions
+- [ ] Cross-memory Q&A verified: questions from persona memories are answered or tracked in topic.summary.md/PRD with owners
+- [ ] Unanswered questions were listed in-chat; upon answers, originating persona memory files were updated and summary/PRD adjusted
+- [ ] Close Verification PASS before finalization (no unclear/unanswered items). If FAIL, block close-out and list blockers in-chat, update memories/summary/PRD, and retry
 - [ ] On close only: Tech-Stack docs created/updated (general, fe, be, packages, infrastructure) and linked to ADRs
 - [ ] On close only: PR opened with links to updated artifacts
