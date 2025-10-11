@@ -1,7 +1,8 @@
 ---
 mode: business-analyst
-tools: ["codebase", "search"]
 description: "Thin runner for Business Analyst; defers detailed rules to chatmode."
+# tools are comming from mode definition, if defined here they will override those
+# tools: []
 ---
 Goal: Elicit and structure requirements for `{feature}`.
 

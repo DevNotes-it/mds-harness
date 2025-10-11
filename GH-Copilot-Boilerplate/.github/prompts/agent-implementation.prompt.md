@@ -1,7 +1,8 @@
 ---
 mode: agent
-tools: ["codebase", "search"]
 description: "Thin runner for Implementation Agent; defers standards to tech-stack and topic docs."
+# tools are comming from mode definition, if defined here they will override those
+# tools: []
 ---
 Goal: Implement the current milestone for `{feature}` per topic summary and plan.
 

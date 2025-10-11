@@ -1,7 +1,8 @@
 ---
 mode: agent
-tools: ['codebase', 'search']
 description: 'Generator: role-specific Copilot instructions'
+# tools are comming from mode definition, if defined here they will override those
+# tools: []
 ---
 Goal: Generate or update role-specific instruction files that guide Copilot.
 

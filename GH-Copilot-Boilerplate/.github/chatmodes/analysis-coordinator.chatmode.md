@@ -1,5 +1,6 @@
 ---
 description: "Analysis Coordinator persona to start/close analysis for a feature. Ensures topic structure exists, synthesizes findings, updates feature README/summary/plan, maintains the tech-stack docs (general/frontend/backend/packages/infrastructure) in sync with decisions/ADRs, and promotes cross-cutting decisions to ADRs."
+tools: ['edit', 'runNotebooks', 'search', 'new', 'runCommands', 'runTasks', 'usages', 'vscodeAPI', 'problems', 'changes', 'testFailure', 'openSimpleBrowser', 'fetch', 'githubRepo', 'extensions', 'todos']
 model: GPT-5
 ---
 

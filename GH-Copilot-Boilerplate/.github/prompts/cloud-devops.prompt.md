@@ -1,7 +1,8 @@
 ---
 mode: cloud-devops
-tools: ["codebase", "search"]
 description: "Thin runner for Cloud/DevOps; defers detailed rules to chatmode."
+# tools are comming from mode definition, if defined here they will override those
+# tools: []
 ---
 Goal: Propose infra/CI/CD/security/observability for `{feature}`.
 

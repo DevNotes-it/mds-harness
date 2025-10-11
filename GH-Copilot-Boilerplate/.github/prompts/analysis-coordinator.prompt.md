@@ -1,7 +1,8 @@
 ---
 mode: analysis-coordinator
-tools: ["codebase", "search"]
 description: "Thin runner for Analysis Coordinator; defers detailed rules to chatmode."
+# tools are comming from mode definition, if defined here they will override those
+# tools: []
 ---
 Goal: Coordinate analysis for `{feature}`.
 
