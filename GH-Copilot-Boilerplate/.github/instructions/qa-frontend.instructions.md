@@ -6,8 +6,8 @@ applyTo: "**/apps/web/**"
 This file is intentionally minimal. Defer to the coding standards and frontend tech stack docs for detailed quality expectations.
 
 Source of truth:
-- Coding standards and conventions: `../../docs/tech-stack/general.md`
-- Frontend tech stack and conventions: `../../docs/tech-stack/fe.md`
+- Coding standards and conventions: ../../docs/tech-stack/general.md
+- Frontend tech stack and conventions: ../../docs/tech-stack/fe.md
 
 QA expectations:
 - Validate critical user flows, accessibility basics, and i18n per the frontend standards.

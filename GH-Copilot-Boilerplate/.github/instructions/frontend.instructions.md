@@ -6,8 +6,8 @@ applyTo: "**/apps/web/**,**/packages/ui/**"
 This file is intentionally minimal. Always defer to the repository coding standards and frontend tech stack docs for authoritative guidance.
 
 Source of truth:
-- Coding standards and conventions: `../../docs/tech-stack/general.md`
-- Frontend tech stack and conventions: `../../docs/tech-stack/fe.md`
+- Coding standards and conventions: ../../docs/tech-stack/general.md
+- Frontend tech stack and conventions: ../../docs/tech-stack/fe.md
 
 Expectations when contributing to frontend code:
 - Follow the standards in the documents above for components, state, forms/validation, accessibility, i18n, and testing.

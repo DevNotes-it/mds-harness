@@ -1,7 +1,7 @@
 # PR: Milestone-Sized Change (Feature-Scoped)
 
 Link Issue: Fixes #
-Feature Topic Folder: docs/topics/`{feature}`/
+Feature Topic Folder: docs/topics/{feature}/
 
 ## What’s in this PR
 
@@ -17,8 +17,8 @@ Feature Topic Folder: docs/topics/`{feature}`/
 
 ## Decisions & Notes
 
-- Decisions moved to docs/topics/`{feature}`/decisions/:
-- Memory updated under docs/topics/`{feature}`/memory/:
+- Decisions moved to docs/topics/{feature}/decisions/:
+- Memory updated under docs/topics/{feature}/memory/:
 
 ## Risk & Rollback
 

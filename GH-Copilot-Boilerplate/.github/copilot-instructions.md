@@ -3,7 +3,7 @@
 Use this file as a lightweight, generic guide for AI-assisted code generation and reviews. Do not duplicate stack details here—always defer to the repository's coding standards and tech stack documents.
 
 ## Source of truth
-- Coding standards, conventions and tech stack are in markdown files located in: `../docs/tech-stack/*.md`
+- Coding standards, conventions and tech stack are in markdown files located in: ../docs/tech-stack
 
 When making changes, first read the relevant document(s) above and apply those conventions consistently. If guidance is missing, prefer minimal, clearly documented changes and add TODOs for follow-up.
 
@@ -12,11 +12,11 @@ When making changes, first read the relevant document(s) above and apply those c
 - Infrastructure: infrastructure/ (env-specific configs, Helm charts, Argo CD manifests, Dockerfiles, docker-compose.yml)
 
 ## Area-specific rules and QA checklists
-- Backend instructions: `instructions/backend.instructions.md`
-- Frontend instructions: `instructions/frontend.instructions.md`
-- QA (backend): `instructions/qa-backend.instructions.md`
-- QA (frontend): `instructions/qa-frontend.instructions.md`
-- DevOps: `instructions/devops.instructions.md`
+- Backend instructions: instructions/backend.instructions.md
+- Frontend instructions: instructions/frontend.instructions.md
+- QA (backend): instructions/qa-backend.instructions.md
+- QA (frontend): instructions/qa-frontend.instructions.md
+- DevOps: instructions/devops.instructions.md
 
 ## Expectations for contributions
 - Follow the coding standards defined in the documents linked above (types, validation, error handling, security, testing, observability, etc.).

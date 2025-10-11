@@ -6,9 +6,9 @@ applyTo: "**"
 This file is intentionally minimal. Defer to the repository’s DevOps and platform standards defined in the tech stack and operations docs. Avoid duplicating specifics here.
 
 Source of truth:
-- Coding standards and conventions: `../../docs/tech-stack/general.md`
-- Backend tech stack and conventions (services, observability expectations): `../../docs/tech-stack/be.md`
-- Frontend tech stack and conventions (build/test expectations): `../../docs/tech-stack/fe.md`
+- Coding standards and conventions: ../../docs/tech-stack/general.md
+- Backend tech stack and conventions (services, observability expectations): ../../docs/tech-stack/be.md
+- Frontend tech stack and conventions (build/test expectations): ../../docs/tech-stack/fe.md
 
 Repository artifacts (for navigation only):
 - `infrastructure/` — central infra directory (env-specific configs, Helm charts, Argo CD manifests, Dockerfiles, docker-compose.yml)

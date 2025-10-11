@@ -8,13 +8,13 @@ labels: requirements, intake
 
 ## Summary
 
-- Feature slug (e.g., main-requirements):
+- Feature slug (e.g., authentication, payments):
 - Title / short description:
 - Business value / outcome:
 
 ## Source Inputs (attach or link)
 
-- docs/topics/`{feature}`/source/:
+- docs/topics/{feature}/source/:
   - [ ] user-high-level-requirements.md
   - [ ] deep-research.md
   - [ ] Other links or files:

@@ -8,6 +8,6 @@
     "chat.modeFilesLocations": {
         ".github/chatmodes": true
     },
-    "chat.emptyState.history.enabled": true,
-    "github.copilot.chat.codeGeneration.useInstructionFiles": true
+    "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+    "chat.emptyState.history.enabled": true
 }
