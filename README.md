@@ -1,57 +1,74 @@
-# GitHub Project Boilerplate · Analysis Workflow + Role Chat Modes
+# MDS Harness
 
-End-to-end lightweight process and artifacts for features: Intake → PRD → Design → Decisions (ADR) → Implementation → Delivery, with guided role chat modes (Coordinator, BA, Architect, QA, DevOps).
+MDS Harness is a versioned, installable toolkit that sets up AI-agent working environments for projects: it installs a pinned release into a project, links project instructions and commands into the agent development environments (ADEs) you use, and keeps the setup consistent across runs. It is part of the MDS family (MDSCloud, MDSLab, MDS Harness) by DevNotes.
 
-This repo provides a pragmatic boilerplate for starting a new project/repository with a consistent, lightweight process for gathering requirements, shaping product/design docs, recording decisions, and shipping with quality.
+## What it does
 
-Use it as a starting point and adapt to your domain, architecture, and tech stack. Most files are short templates meant to be extended as your project grows.
+- **Installs a pinned release** into `.mds-harness/` in your project root, so the project always runs a known version of the toolkit. During install, `origin` is retargeted to your team's own harness repository (the canonical upstream source and installed version are recorded in `config.yaml`), and the team's `main` branch is created from the pinned release.
+- **Links shared resources**: `AGENTS.md` (project instructions) and `.agents/commands` are linked into the project so every ADE reads the same instructions and commands (`/mds-update`, `/mds-config`).
+- **Configures your ADEs**: during installation you choose which tools to set up — `opencode`, `claude-code`, `copilot-cli`, `vscode`, `cursor`, `omp` — and the installer creates exactly the links each tool needs.
+- **Verifies the result**: a built-in check block confirms every link is correct, and reports conflicts instead of overwriting anything.
+- **Manages a multi-repo workspace**: `.mds-harness/config.yaml` registers the project's repositories so agents resolve names to folders consistently.
 
-> Note: The end-to-end Analysis Workflow is documented here: [analysis-workflow.readme.md](GH-Copilot-Boilerplate/docs/analysis-workflow.readme.md).
-> Start there for the step-by-step process, artifact map, and roles.
+## Install
 
-## Start here (5‑minute setup)
+MDS Harness is installed by an agent, bootstrapped from [install.md](install.md):
 
-1. Copy the boilerplate into a clean folder (including dotfiles like `.github/`). For zsh on Linux:
+1. Clone this repository anywhere: `git clone git@github.com:DevNotes-it/mds-harness.git`
+2. Open an agent session at your **project root** and attach the cloned `install.md` as context (or point the agent at it).
+3. Prompt: **"install mds harness"**.
 
-```bash
-# from the repo root
-mkdir my-new-project
-cp -a GH-Copilot-Boilerplate/. my-new-project/
-code my-new-project
+The agent walks through the steps in [install/steps.yaml](install/steps.yaml):
+
+1. Clone the pinned release into `.mds-harness`
+2. Retarget `origin` to your team's harness repository and record the source + version in `config.yaml`
+3. Choose the ADEs to configure (saved locally in `.mds-user-config.yaml`)
+4. Create shared and ADE-specific links
+5. Verify every link
+6. Summarize and tell you to reload your ADEs
+
+To re-run or repair, attach `.mds-harness/install.md` the same way. Reruns are safe: correct links are kept, conflicts are reported, nothing is overwritten.
+
+## Commands
+
+After installation these slash commands are available (prefix `mds-`):
+
+- **`/mds-update [version|branch]`** — move `.mds-harness` to a specific release, a branch, or (with no argument) the latest from the canonical source; records `previous_version`, `version`, and `updated` in `config.yaml`, then re-runs the install steps.
+- **`/mds-sync`** — keep every repository (including `.mds-harness`) on its default branch, clean and up to date, reconcile install links, and register repositories from `config.yaml`.
+- **`/mds-config`** — change settings: the local ADE selection (`.mds-user-config.yaml`) or the team repository list (`.mds-harness/config.yaml`), then re-run setup and verify.
+
+## Layout after installation
+
+```text
+<project-root>/
+  .mds-harness/                     # MDS Harness checkout (origin = your team repo, on main)
+  .mds-user-config.yaml     # local ADE selection (never committed)
+  AGENTS.md                 # link to .mds-harness/.agents/AGENTS.md
+  .agents/                  # real directory with links into .mds-harness/.agents
+  <repository folders>/     # registered in .mds-harness/config.yaml
 ```
 
-## What’s included
+## Repository layout
 
-- [.github/](GH-Copilot-Boilerplate/.github/)
-  - [ISSUE_TEMPLATE/requirements-intake-feature.md](GH-Copilot-Boilerplate/.github/ISSUE_TEMPLATE/requirements-intake-feature.md) — lightweight intake for features/requirements.
-  - [pull_request_template.md](GH-Copilot-Boilerplate/.github/pull_request_template.md) — consistent, review‑friendly PRs.
-  - [chatmodes/](GH-Copilot-Boilerplate/.github/chatmodes/) — role modes for Copilot Chat (analysis coordinator, architect, BA, QA, DevOps).
-  - [instructions/](GH-Copilot-Boilerplate/.github/instructions/) — focused role instructions (frontend, backend, QA, DevOps) you can tailor to your stack.
-  - [prompts/generate-role-instructions.prompt.md](GH-Copilot-Boilerplate/.github/prompts/generate-role-instructions.prompt.md) — helper prompt to generate or refine role instructions.
-- [GH-Copilot-Boilerplate/docs/](GH-Copilot-Boilerplate/docs/)
-  - [analysis-workflow.readme.md](GH-Copilot-Boilerplate/docs/analysis-workflow.readme.md) — the step‑by‑step workflow to go from intake → PRD → plan → ADRs → delivery.
-  - [prd/_templates/FEATURE_PRD.template.md](GH-Copilot-Boilerplate/docs/prd/_templates/FEATURE_PRD.template.md) — minimal PRD scaffold you can extend.
-  - [adr/_templates/0000-template.md](GH-Copilot-Boilerplate/docs/adr/_templates/0000-template.md) — Architecture Decision Record template.
-  - [topics/implementation-plan.md](GH-Copilot-Boilerplate/docs/topics/implementation-plan.md) — delivery plan outline (cut into issues and milestones).
-  - [topics/_templates/FEATURE_README.template.md](GH-Copilot-Boilerplate/docs/topics/_templates/FEATURE_README.template.md) — feature‑level README template.
-- [.vscode/settings.json](GH-Copilot-Boilerplate/.vscode/settings.json) — small editor defaults to keep the experience consistent.
+| Path | Purpose |
+|---|---|
+| [install.md](install.md) | Bootstrap entry point: attach as context, then "install mds harness" |
+| [install/steps.yaml](install/steps.yaml) | The installation steps, in order |
+| [install/steps/](install/steps/) | One file per step: rules, questions, and the setup/verify blocks |
+| [.agents/AGENTS.md](.agents/AGENTS.md) | Project instructions linked into installed projects |
+| [.agents/commands/](.agents/commands/) | Slash commands installed into projects (`/mds-update`, `/mds-sync`, `/mds-config`) |
+| [config.example.yaml](config.example.yaml) | Template for the team's `.mds-harness/config.yaml` |
 
-Recommended working order you can find in [GH-Copilot-Boilerplate/docs/analysis-workflow.readme.md](GH-Copilot-Boilerplate/docs/analysis-workflow.readme.md).
+## Roadmap
 
-## Adaptation checklist (adjust to your stack)
+- MCP integrations as separate repositories (`mds-mcp-gdrive`, `mds-mcp-jira`, …) that the harness can include
 
-- Brownfield-friendly: safe to add to an existing repo; it only introduces docs and `.github` config, with no impact on runtime or builds.
-- Update role instructions in `.github/instructions/*.instructions.md` to match your languages, frameworks, and tooling (if necessary, because it currently targets `docs/tech-stack/` which you should have always up-to-date).
-- Adjust the `applyTo` pattern in Copilot instructions (currently set to `"**/apps/web/**"`) to match your project structure. This boilerplate is designed for monorepo stack approaches, so update the path patterns accordingly.
-- Extend ADR template with any org‑specific metadata (reviewers, decision status taxonomy).
-- Wire project labels, CODEOWNERS, and workflows as needed (optional, not included by default).
+## Naming
 
-## Learn more
+- Product: **MDS Harness**
+- Command prefix: **`mds-`** (`/mds-update`, `/mds-sync`, `/mds-config`)
+- Related repositories: `mds-mcp-*` for MCP servers
 
-- Analysis workflow details: [GH-Copilot-Boilerplate/docs/analysis-workflow.readme.md](GH-Copilot-Boilerplate/docs/analysis-workflow.readme.md)
-- Chat modes overview: [GH-Copilot-Boilerplate/.github/chatmodes/](GH-Copilot-Boilerplate/.github/chatmodes/)
-- Role instructions: [GH-Copilot-Boilerplate/.github/instructions/](GH-Copilot-Boilerplate/.github/instructions/)
+## License
 
----
-
-Questions or suggestions? Open an issue using the requirements intake template or start a PR with your proposal.
+MDS Harness is licensed under the **Apache License 2.0** with the **Commons Clause** condition: you may use it for any purpose — including inside a company and for building and selling your own products — and you may contribute changes, embed it, and redistribute it. The one right withheld is **selling the MDS Harness software itself**: you may not charge for it, or take it, rename it, and offer it as your own solution. See [LICENSE](LICENSE) for the full terms.
