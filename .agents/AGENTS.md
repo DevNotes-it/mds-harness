@@ -5,7 +5,7 @@ This file is the canonical project-level instruction source for projects install
 ## Workspace
 
 - The project root holds `.mds-harness` (the MDS Harness checkout; after install its `origin` is the team's harness repository and it sits on `main`) and the project's repositories as sibling folders.
-- `.mds-harness/config.yaml` is the team's shared configuration. Its `harness` block records the canonical upstream `source_repository` and the installed `version` (plus `previous_version` and `updated` from `/mds-update`); its `repositories` list names every repository the project works with (`url`, `common_name`, `directory`, `default_branch`). Read it to resolve a `common_name` used in conversation to its `directory`.
+- `.mds-harness/config.yaml` is the team's shared configuration. Its `harness` block records the canonical upstream `source_repository` and the installed `version` (plus `previous_version` and `updated` from `/mds-update`). Its `projects` list groups the workspace's repositories into projects (`id`, `name`, `description`, `docs`); its `repositories` list names every repository the workspace holds (`url`, `common_name`, `directory`, `default_branch`, `platform`, `projects`). A workspace can hold several projects, and a repository can belong to several projects. Read it to resolve a `common_name` used in conversation to its `directory`.
 - `.mds-user-config.yaml` in the project root holds local developer preferences (ADE selection). It is personal: never commit it and never write team configuration into it.
 - `.agents/` is a real directory whose entries are links into `.mds-harness/.agents/`. Do not replace a link with a real file or change a link's target by hand; rerun the installation (attach `.mds-harness/install.md`), run `/mds-sync`, or run `/mds-update` to reconcile.
 
@@ -16,3 +16,4 @@ This file is the canonical project-level instruction source for projects install
 - Protect the harness: treat `.mds-harness/` as internal MDS Harness documentation and tooling. Do not modify it during project work unless the developer explicitly asks to improve or update MDS Harness.
 - Ask before destructive actions: never delete, move or rename files, folders or repositories, change remotes, or push, without the developer's explicit approval.
 - When a command or step reports a conflict, preserve the existing file and report the conflict; never overwrite it silently.
+- Commit with intent: use Conventional Commits (`type(scope): subject`) so a changelog and a list of new/changed functionality can be generated from the commit messages. `feat` and `fix` drive the changelog; keep scopes meaningful.
