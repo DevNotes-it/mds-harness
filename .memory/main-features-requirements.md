@@ -90,7 +90,7 @@ Templates for the document types needed across the SDLC. Live in mds-harness (`t
 - The config file should record the platform per repo (github vs gitlab, possibly host), because different tooling/commands apply.
 - Also needed:
   - A template for PR/MR descriptions.
-  - A conventional approach to commit messages and PR/MR titles (TBD, e.g. Conventional Commits).
+  - Commit / PR-title convention: **Conventional Commits** — resolved 2026-07-17, see §12.
 
 ### Platform recognition (`/mds-scan`)
 
@@ -206,6 +206,44 @@ MDS uses a manifest-driven update: `update-manifest.yaml` + a staged copy — NO
 - User-facing docs stay in `docs/` (linked); design docs stay in `docs/design/` (unlinked).
 - First ADR written: `docs/design/adr/0001-python-for-tools.md` (tool language = Python).
 
+## 12. Commit convention + changelog
+
+- **Convention: Conventional Commits** `type(scope): subject` — resolves Q6 (commit / PR-title convention). PR/MR titles follow it too.
+- Rule: every commit must allow generating a proper **changelog** and a **list of new/changed functionality** from the commit messages.
+- Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`. `feat`/`fix` drive the changelog Features/Fixes sections; `docs`/`chore` are bookkeeping.
+- Ships as a **rule** in `.agents/AGENTS.md` (working rules) so every installed project follows it. It is an always-on policy, so a rule fits better than an on-demand skill.
+- **Changelog** = `/mds-changelog` **command** + a deterministic Python **tool** (ADR 0001) that parses conventional commits + a **skill** that formats/groups the output. Mechanical parsing = tool (token efficiency); the skill shapes presentation.
+- **Groups (built 2026-07-17):** Breaking Changes (`!` / BREAKING CHANGE, pinned first), Features (`feat`), Bug Fixes (`fix`), Maintenance (`build`/`ci`/`chore`/`perf`), Documentation (`docs`), Other (unmapped). "Ops" renamed **Maintenance**; optional split of `perf` into **Performance**. The type→section map is the tool's `GROUPS` (configurable, one place).
+- **Built:** tool `.agents/tools/changelog/mds_changelog.py` (Markdown/JSON; `--from`/`--to`/`--limit`), command `.agents/commands/mds-changelog.md`, skill `.agents/skills/changelog-format/SKILL.md` (command loads it by path). Verified against this repo's history. Note: `.agents/skills/` is not yet ADE-wired (the command references it directly); wiring skills into install is a follow-up.
+
+## 13. One team harness repo for many projects
+
+Goal: a team works on several projects with ONE team harness repo, not one per project (N repos to maintain). The many-repos option stays valid, but one-harness-for-many-projects should be first-class.
+
+Decisions (2026-07-17) — encoded into `config.example.yaml` after confirm:
+
+- **Topology:** one workspace holds several projects. Workspace root = `.mds-harness/` + all repos as sibling folders; `projects` groups them.
+- **Cardinality: many-to-many.** A project holds many repos (be / fe / iac / … — can be hundreds). A repo can belong to several projects (e.g. an argo-config repo). Each repo lists its projects (`projects: [ids]`); project→repos is derived by filtering.
+- **Docs location (first iteration):** point to a repo that is in the config + a specific path in it — `docs.repository` (a repo `common_name`) + `docs.path`. Per-doc-type refinement later.
+- **Shared config:** `config.yaml` stays shared/committed (one team repo); directories standardized in it.
+
+```yaml
+projects:
+  - id: backend
+    name: Backend API
+    description: Core API services and shared libraries.
+    docs:
+      repository: api      # common_name of a repo in `repositories`
+      path: docs/          # path within that repo
+repositories:
+  - url: git@github.com:Team/api.git
+    common_name: api
+    directory: api
+    default_branch: main
+    platform: github
+    projects: [backend]    # projects this repo belongs to (can be several)
+```
+
 ## Jargon
 
 - **Team harness repo** (team repo): the team's own copy of mds-harness. `.mds-harness` `origin` points here. Seeded from a pinned release at install; carries team data (`config.yaml`, customizations, `repos-data/`). Updates merge new upstream releases into its `main`.
@@ -219,15 +257,20 @@ MDS uses a manifest-driven update: `update-manifest.yaml` + a staged copy — NO
 3. Customization precedence order (repo-specific vs project-wide vs harness default)?
 4. ~~Document types~~ Resolved (2026-07-17): approved set = PRD, PDR, ADR, task definition, implementation plan + meeting notes + user stories. Work item / analysis / research / intake stay optional.
 5. PR/MR tooling + auth model for the agent (`gh`/`glab` CLIs? tokens? per-platform config fields?)
-6. Convention for commits and PR/MR titles (Conventional Commits?).
+6. ~~Convention for commits and PR/MR titles~~ Resolved (2026-07-17): Conventional Commits — see §12.
 7. Where per-repo documentation locations live (§4) — config.yaml schema addition?
 8. Contribution tool command name (§7) — `/mds-propose`, `/mds-contribute`, other?
 9. ~~Update mechanism (§10)~~ Approved (2026-07-17): manifest model confirmed (managed/excluded + staged copy + backup + re-run setup + PR).
 10. ~~Update tool runtime (§10 Tooling)~~ Decided (2026-07-17): **Python** for all mds-harness tools (ADR `docs/design/adr/0001-python-for-tools.md`).
+11. ~~Multi-project workspace topology (§13)~~ Resolved (2026-07-17): one workspace holds several projects.
+12. ~~Repo→project cardinality (§13)~~ Resolved (2026-07-17): many-to-many — each repo lists `projects: [ids]`.
+13. ~~Shared config vs local dirs (§13)~~ Resolved (2026-07-17): shared config; `directory` standardized in `config.yaml`.
+14. ~~Changelog exposure (§12)~~ Resolved (2026-07-17): `/mds-changelog` command + Python tool + formatting skill.
+15. ~~Changelog "ops" group (§12)~~ Resolved (2026-07-17): renamed **Maintenance** (build/ci/chore/perf); added Documentation + Breaking Changes groups. Built — see §12.
 
 ## Notes
 
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state: branch `feat/mds-install-flow`, in sync with origin through `c2d5e6e`. Pushed: install flow + commands (`91e850d`), `.memory` notes (`6ab66e3`), GitHub ruleset template (`b306726`), `docs/design/` structure + ADR 0001 + core PRD (`6e8952b`), memory/plan sync (`c2d5e6e`). Working tree clean. `main` untouched (`b32bee5`). Next: Phase 1 (SDLC templates).
+- Current repo state: branch `feat/mds-install-flow`, pushed through `9ddd9d8`. **Uncommitted:** multi-project config schema (`config.example.yaml`), AGENTS.md commit rule + config description, changelog tool/command/skill (`.agents/tools|commands|skills`), memory updates. `main` untouched (`b32bee5`). Next: commit this batch, then Phase 1 (SDLC templates).

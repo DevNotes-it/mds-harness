@@ -84,6 +84,7 @@ Resolve Q3.
 - [ ] Self-improvement flow (§9): `customizations/selfimprovements/` staging → promote to project customization / contribute upstream / discard; never edit harness files in place.
 - [ ] Copy-at-install into each ADE's read dir (avoid startup context overload).
 - [ ] Precedence: repo-specific vs project-wide vs harness default.
+- [ ] Wire `.agents/skills/` into install (default-setup + verify) — install links only `commands/` today. Copy skills into each ADE's read dir with the precedence above. Triggered by the changelog skill at `.agents/skills/changelog-format/`.
 - [ ] Installation report: which originals were overwritten.
 - [ ] Update conflict handling: report customizations overlapping files the new release changed (keep / retire / rework; retire when upstream adopted the team's contribution).
 - [ ] `docs/customization.md` + `docs/templates.md`.
