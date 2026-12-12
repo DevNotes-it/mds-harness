@@ -9,10 +9,18 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ---
 
-## Phase 0 — Housekeeping (immediate)
+## Commit convention (applies to every commit)
 
-- [ ] Commit `templates/github-rulesets/` (ruleset JSON + README).
-- [ ] Push branch `feat/mds-install-flow` (picks up `.memory` commit `6ab66e3` + the templates commit).
+Use **Conventional Commits** `type(scope): subject` so a changelog and a
+list of new/changed functionality can be generated from the messages.
+Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`.
+`feat`/`fix` drive the changelog Features/Fixes sections; `chore`/`docs` are
+bookkeeping. Sweep for forbidden references before every commit/push.
+
+## Phase 0 — Housekeeping (done)
+
+- [x] Commit `templates/github-rulesets/` (ruleset JSON + README). — `b306726`
+- [x] Push branch `feat/mds-install-flow` (ruleset + `docs/design/` + memory). — pushed through `c2d5e6e`
 - [ ] (User, on GitHub — optional, independent) Import `protect-main-prs-only.json` ruleset.
 
 ## Phase 1 — SDLC document templates (approved — start here)
