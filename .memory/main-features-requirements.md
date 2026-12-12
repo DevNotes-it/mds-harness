@@ -15,6 +15,8 @@ Merge gate: `feat/mds-install-flow` (pushed, unmerged) will NOT be merged to `ma
    - Applies to skills, commands, templates, docs, and everything else we create.
    - Not too long when it doesn't need to be.
 
+3. User documentation (`docs/`) must always be up to date — for agents and devs alike. When a feature changes, its docs change in the same effort. Do not document features that do not exist yet.
+
 ## 1. Install
 
 - The install flow itself: bootstrap via `install.md`, `install/steps.yaml`, steps (clone → retarget → ADEs → setup → verify → complete). Scaffolded on `feat/mds-install-flow`.
@@ -22,15 +24,36 @@ Merge gate: `feat/mds-install-flow` (pushed, unmerged) will NOT be merged to `ma
 
 ## 2. SDLC document templates
 
-- Templates for the document types needed across the SDLC, at minimum:
-  - PRD
-  - PDR
-  - ADR
-  - Task definition
-  - Implementation plan
-  - (and others as discovered)
-- Templates live in mds-harness and are OVERWRITTEN on `/mds-update` — the harness is the source of truth.
-- Personalization must survive updates → see §6.
+Templates for the document types needed across the SDLC. Live in mds-harness (`templates/`) and are OVERWRITTEN on `/mds-update` — the harness is the source of truth. Personalization must survive updates → see §6.
+
+### Core set (confirmed)
+
+- **PRD** — Product Requirements Document.
+- **PDR** — Product Decision Record. MDS-original. Records product / scope / roadmap / architecture-adjacent decisions.
+  - Fields: who decided, why, impact, risks addressed, new risks introduced.
+  - Feeds into: PRD, ADR, implementation plan.
+  - Meeting-notes link: mark the decision in the meeting note; if the impact is not small, write a separate PDR and link it from the meeting note.
+  - Structure: a decision-record layout (status / owner / decided-by / context / decision / options / consequences), extended with the impact + risks fields.
+- **ADR** — Architecture Decision Record.
+- **Task definition** — a task-workspace template.
+- **Implementation plan**.
+
+### Approved additions (2026-07-17)
+
+- Meeting notes (`meeting-notes.md`) — tied to PDR above.
+- User stories (`user-stories.md`) — PRDs reference them.
+
+### Optional candidates (not approved; revisit if needed)
+
+- Work item (`work-item.md`) — broader task tracking
+- Codebase / project analysis (`codebase-analysis.md`, `project-analysis.md`)
+- Research note (`research-note.md`)
+- Intake issue / requirements intake (`intake-issue.md`)
+
+### Template style
+
+- Style: concise sections, tables for structured fields, `{{placeholder}}` markers.
+- Must satisfy main rule #2 (readable, short, bullets, easy to review, not too long).
 
 ## 3. Gates
 
@@ -115,18 +138,96 @@ Captured ideas (NOT decided):
 - Caveat: on the free plan, branch protection is available for public repos. If the repo ever becomes private, check plan limits.
 - GitLab equivalent (for gitlab.com / self-hosted): protected branches — set "Allowed to push" / "Allowed to merge" so direct pushes stay off and merges go through MRs.
 
+## 8. User documentation (`docs/`)
+
+- Start user docs in a `docs/` dir at the repo root: how to install, how to customize, and so on. Audience: mds-harness users (devs + agents).
+- Rule: always up to date (main rule #3). Document only what exists.
+- Proposed initial structure (only what exists today):
+  - `docs/installation.md` — bootstrap via `install.md`, the steps, the retarget model.
+  - `docs/commands.md` — `/mds-update`, `/mds-sync`, `/mds-config`.
+  - `docs/configuration.md` — `config.yaml` (harness + repositories), `.mds-user-config.yaml` (ADE selection).
+  - `docs/workspace-layout.md` — project-root layout, `.mds-harness/`, links.
+- Add `docs/customization.md`, `docs/templates.md`, `docs/flows.md` as those features are implemented.
+- Note: the "keep docs up to date" rule should also go into the shipped `.agents/AGENTS.md` once finalized.
+
+## 9. Self-improvement functionality
+
+- During sessions/implementation an agent may notice a gap in an installed skill.
+- Flow:
+  1. Copy the skill into `customizations/selfimprovements/` (staging area). Never edit the harness file in place.
+  2. Improve the copy there.
+  3. Show the user the improvement and ask.
+  4. User options:
+     - **Promote** — move it into the project-wide customization dir; installation applies it via the hierarchy (overrides the harness default). Committed to the team harness repo → shared with the team.
+     - **Contribute upstream** — PR/MR to the source repository suggesting the improved general skill (uses the §7 contribution tool).
+     - **Discard**.
+- Prevention rule: harness files are never edited in place. Improvements live in the customization layer. This keeps `/mds-update` clean.
+
+### Update priority (proposed — awaiting approval)
+
+Scenario: a self-improved skill exists in the team harness repo; a new upstream release also ships its own version.
+
+- Runtime priority is unchanged: repo-specific > project customization > harness default. The customized (improved) skill wins at runtime.
+- The mechanism is the manifest (§10): the harness copy of the skill is a managed path → replaced by the release; the self-improved copy lives in excluded `customizations/` → preserved. Managed and excluded are disjoint → no file-level conflict.
+- The update report still flags every customization that overlaps a file the new release changed → keep / retire / rework. If the team's upstream PR was merged, the customization is redundant → suggest retiring it.
+
+## 10. Update mechanism (manifest model)
+
+MDS uses a manifest-driven update: `update-manifest.yaml` + a staged copy — NOT a git merge. This is the "adjustment to mds-harness setup".
+
+- **Manifest** (`update-manifest.yaml` at the mds-harness root) — the overwrite allowlist:
+  - `managed_paths` — harness content the update replaces: `.agents/`, `install/`, `docs/`, `templates/`, `README.md`, `config.example.yaml`, `LICENSE`, `install.md`, … Directory entries mirror wholesale.
+  - `excluded_paths` — team data, never touched: `config.yaml`, `customizations/`, `repos-data/`, `.versions/`, `.backup/`. Anything not listed is also preserved.
+- **Flow**:
+  1. Keep the team `main` clean and in sync with `origin/main`; read `source_repository` + `version` from config (never infer from `origin`).
+  2. Stage the target release into `.mds-harness/.versions/<version>` (clone the tag; validate the manifest).
+  3. Back up every existing managed path into `.mds-harness/.backup/<version>/<timestamp>/` (ignored, never committed).
+  4. Replace managed paths from the staged release; update only `harness.version` in config.
+  5. **Re-run the mds-harness setup** — this is the "adjustment to setup": re-apply the hierarchy (copy customizations into each ADE read dir) and reconcile links.
+  6. Verify managed paths match the release; excluded paths and remotes unchanged.
+  7. Commit on a branch (`chore(mds-harness): update to <version>`), ask the user to open a PR/MR, wait for merge confirmation, then fast-forward `main`.
+- **Why not git merge:** the manifest keeps managed (replace) and excluded (preserve) disjoint, so team data is never at risk and there are no data-file merge conflicts. The release lands through a reviewed PR, like any other team change.
+- **Self-improvement tie-in:** improved skills live in excluded `customizations/` → survive updates; the hierarchy makes them win at runtime (§9).
+
+### Tooling (avoid token burn)
+
+- The mechanical parts of an update must be a tool, not agent steps — deterministic work should not burn tokens.
+- Split of labor:
+  - **Tool (deterministic):** validate the manifest (relative paths, no `..`, no symlink escape, no managed/excluded overlap, managed_files present), stage the release, back up managed paths, replace from the staged release, bump `harness.version`, verify (managed match the release; excluded + remotes unchanged). Emits a structured report.
+  - **Agent (judgment):** read config + git state, get user approval, handle conflicts/edge cases, commit + PR/MR, talk to the user.
+- Proposed commands: `plan --version <v>` (validate + dry-run report, `--json`) and `apply --version <v> --backup <dir>` (stage + backup + replace + bump + verify).
+- Location in the repo: `.agents/tools/update/` (installed to `.mds-harness/.agents/tools/`).
+- Runtime: **Python** — decided 2026-07-17, recorded in ADR `docs/design/adr/0001-python-for-tools.md`. Chosen for readability, runs-from-a-clone (no build/CI), and contribution-friendliness (devs improve tools in place + contribute via PR). Node is the fallback (only if the team is JS-native); Go/Rust rejected (compiled binaries need rebuilds + a binary-distribution pipeline); sh+PowerShell rejected (dual maintenance + fragile logic).
+
+## 11. Design docs location (`docs/design/`)
+
+- mds-harness's own product/architecture records (PRD, PDR, ADR, architecture) live in `docs/design/`, with subfolders `adr/`, `prd/`, `pdr/`, `architecture/`.
+- Maintainer-only: never linked into user context (`AGENTS.md` does not point here), so installed projects do not carry it as context.
+- User-facing docs stay in `docs/` (linked); design docs stay in `docs/design/` (unlinked).
+- First ADR written: `docs/design/adr/0001-python-for-tools.md` (tool language = Python).
+
+## Jargon
+
+- **Team harness repo** (team repo): the team's own copy of mds-harness. `.mds-harness` `origin` points here. Seeded from a pinned release at install; carries team data (`config.yaml`, customizations, `repos-data/`). Updates merge new upstream releases into its `main`.
+- **Source repository** (upstream): the canonical mds-harness repo (`git@github.com:DevNotes-it/mds-harness.git`). Releases come from here; contributions (PR/MR) target here. Never pushed to directly from installs.
+- **Self-improvement**: an agent-proposed fix/improvement to an installed skill, staged in `customizations/selfimprovements/` before any promotion (§9).
+
 ## Open questions
 
 1. `/mds-scan`: separate command/step vs detection folded into install + `/mds-sync`? (see §5)
 2. Ticket worktree dir: exact naming format for "ticket number + slug"?
 3. Customization precedence order (repo-specific vs project-wide vs harness default)?
-4. Full document-type list beyond PRD, PDR, ADR, task definition, implementation plan?
+4. ~~Document types~~ Resolved (2026-07-17): approved set = PRD, PDR, ADR, task definition, implementation plan + meeting notes + user stories. Work item / analysis / research / intake stay optional.
 5. PR/MR tooling + auth model for the agent (`gh`/`glab` CLIs? tokens? per-platform config fields?)
 6. Convention for commits and PR/MR titles (Conventional Commits?).
 7. Where per-repo documentation locations live (§4) — config.yaml schema addition?
 8. Contribution tool command name (§7) — `/mds-propose`, `/mds-contribute`, other?
+9. ~~Update mechanism (§10)~~ Approved (2026-07-17): manifest model confirmed (managed/excluded + staged copy + backup + re-run setup + PR).
+10. ~~Update tool runtime (§10 Tooling)~~ Decided (2026-07-17): **Python** for all mds-harness tools (ADR `docs/design/adr/0001-python-for-tools.md`).
 
 ## Notes
 
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
-- Current repo state: branch `feat/mds-install-flow` pushed to origin (commit `91e850d`), `main` untouched, nothing merged.
+- Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
+- **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
+- Current repo state: branch `feat/mds-install-flow`; install flow + commands pushed (`91e850d`); `.memory` committed (`6ab66e3`, not pushed). Uncommitted: `templates/github-rulesets/`, `docs/design/` (structure + ADR 0001 + core PRD), `.memory` updates. `main` untouched.
