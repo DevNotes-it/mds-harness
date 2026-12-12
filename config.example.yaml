@@ -1,5 +1,6 @@
 # MDS Harness project configuration.
-# Copy to .mds-harness/config.yaml and fill in the project's repositories.
+# Copy to .mds-harness/config.yaml and fill in the workspace's projects and repositories.
+# One workspace holds several projects; one team harness repo can serve all of them.
 harness:
   # Canonical upstream source repository for MDS Harness releases.
   # It does not change .mds-harness's git origin (which points to the team's
@@ -12,8 +13,21 @@ harness:
   # Date (YYYY-MM-DD) of the last install or /mds-update.
   updated: <YYYY-MM-DD>
 
+# Projects in this workspace. A project is a logical group of repositories.
+# A project can hold many repositories; one repository can belong to several projects.
+projects: []
+  # - id: backend                     # stable id referenced by repositories
+  #   name: Backend API
+  #   description: Core API services and shared libraries.
+  #   docs:                           # where this project's documentation lives
+  #     repository: api-docs          # common_name of a repository listed below
+  #     path: docs/                   # path within that repository
+
+# Every repository in the workspace.
 repositories: []
   # - url: git@github.com:DevNotes-it/example.git
   #   common_name: example
   #   directory: example
   #   default_branch: main
+  #   platform: github                # github | gitlab (confirmed, not guessed)
+  #   projects: [backend]             # projects this repository belongs to
