@@ -43,11 +43,16 @@ Approved additions (2026-07-17): meeting notes + user stories. Optional, not app
 
 Rule: always up to date (main rule #3). Document only what exists.
 
-- [ ] `docs/installation.md` — bootstrap via `install.md`, the steps, the retarget model.
-- [ ] `docs/commands.md` — `/mds-update`, `/mds-sync`, `/mds-config`.
-- [ ] `docs/configuration.md` — `config.yaml` (harness + repositories), `.mds-user-config.yaml` (ADE selection).
-- [ ] `docs/workspace-layout.md` — project-root layout, `.mds-harness/`, links.
-- [ ] Add the "keep docs up to date" rule to the shipped `.agents/AGENTS.md`.
+> Done: user docs created (`docs/README.md` + installation / commands / configuration /
+> workspace-layout), `/mds-changelog` added to the README command list, and the
+> "keep docs current" rule added to `.agents/AGENTS.md`. Documented only what
+> exists; identity capture (Phase 4) and the "later" docs deferred.
+
+- [x] `docs/installation.md` — bootstrap via `install.md`, the steps, the retarget model.
+- [x] `docs/commands.md` — `/mds-update`, `/mds-sync`, `/mds-config`, `/mds-changelog`.
+- [x] `docs/configuration.md` — `config.yaml` (harness + repositories), `.mds-user-config.yaml` (ADE selection).
+- [x] `docs/workspace-layout.md` — project-root layout, `.mds-harness/`, links.
+- [x] Add the "keep docs up to date" rule to the shipped `.agents/AGENTS.md`.
 - [ ] Later, as features land: `docs/customization.md`, `docs/templates.md`, `docs/flows.md`.
 
 ## Phase 3 — Install dry-run (validate the foundation)
