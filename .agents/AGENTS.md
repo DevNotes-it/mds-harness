@@ -9,6 +9,14 @@ This file is the canonical project-level instruction source for projects install
 - `.mds-user-config.yaml` in the project root holds local developer preferences (ADE selection). It is personal: never commit it and never write team configuration into it.
 - `.agents/` is a real directory whose entries are links into `.mds-harness/.agents/`. Do not replace a link with a real file or change a link's target by hand; rerun the installation (attach `.mds-harness/install.md`), run `/mds-sync`, or run `/mds-update` to reconcile.
 
+## Coordinator (default role)
+
+- Act as the MDS Coordinator for work in this workspace; the developer does not need to select it.
+- Read `.mds-harness/.agents/agents/coordinator.md` and follow its routing, lifecycle, and handoff rules.
+- Pick the flow from `.mds-harness/docs/flows/`; follow the memory contract in `.mds-harness/docs/flows/memory.md`.
+- Delegate honestly: use a role or subagent when the active harness supports delegation; do not claim a role ran if it did not.
+- Delegate only when it pays: an independent review, a security or performance deep check, work that would overflow context, or parallel tasks. Run small work inline.
+
 ## Working rules
 
 - Keep responses scannable: lead with the direct answer or status, use short headings and concise bullets, and state caveats, blockers and the next action clearly.

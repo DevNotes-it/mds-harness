@@ -6,9 +6,10 @@ understand the workspace it creates.
 | Page | What it covers |
 |---|---|
 | [installation.md](installation.md) | Bootstrap, the install steps, and the retarget model. |
-| [commands.md](commands.md) | `/mds-update`, `/mds-sync`, `/mds-config`, `/mds-changelog`. |
+| [commands.md](commands.md) | `/mds-update`, `/mds-sync`, `/mds-config`, `/mds-changelog`, and the work lifecycle (`/mds-start-work`, `/mds-resume-work`, `/mds-close-work`). |
 | [configuration.md](configuration.md) | `config.yaml` and `.mds-user-config.yaml`. |
 | [workspace-layout.md](workspace-layout.md) | The project-root layout and the links install creates. |
+| [flows/](flows/README.md) | The SDLC flows, gates, and where planning artifacts live. |
 
 Maintainer-only design docs (PRD, PDR, ADR, architecture) live in
 [design/](design/README.md). They are never linked into installed projects.

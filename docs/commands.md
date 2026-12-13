@@ -45,3 +45,35 @@ Generate a changelog from Conventional Commits.
   scope to a release, `--json` for structured output).
 - Formats the result with the `changelog-format` skill, then offers to write and
   commit `CHANGELOG.md` — never pushes without approval.
+
+## Work lifecycle
+
+The Coordinator drives three commands that move a ticket through the SDLC
+(`docs/flows/`). Each records the developer's skips and decisions in the task
+definition.
+
+### `/mds-start-work [ticket] [description]`
+
+Start work on a ticket.
+
+- Infers the flow from the description (asks 1–2 questions only if unclear) and
+  tags the task type.
+- Creates the worktree `.worktrees/<ticket>-<slug>` and branch, and scaffolds
+  artifacts under `sdlc/`.
+- Opens a draft PR/MR from `templates/pr-description.md`.
+
+### `/mds-resume-work [ticket]`
+
+Resume work.
+
+- With no argument: lists in-progress tasks (owner + status under `sdlc/`) and
+  asks which to resume.
+- Reads the task's `handover.md` (the resume point) and suggests the next step.
+
+### `/mds-close-work [ticket]`
+
+Close work.
+
+- Confirms done + everything pushed; merges or closes the PR/MR.
+- Removes the worktree and prunes; flips the task status to done.
+- If not pushed: asks; an override is recorded in the task definition.
