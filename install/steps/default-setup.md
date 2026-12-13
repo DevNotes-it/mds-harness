@@ -21,6 +21,8 @@ For each mapping below, resolve the source relative to the project root and chec
 | `.agents` | real directory |
 | `.agents/AGENTS.md` | `../.mds-harness/.agents/AGENTS.md` |
 | `.agents/commands` | `../.mds-harness/.agents/commands` |
+| `.agents/agents` | `../.mds-harness/.agents/agents` |
+| `.agents/skills` | `../.mds-harness/.agents/skills` |
 | `AGENTS.md` | `.mds-harness/.agents/AGENTS.md` |
 
 ## ADE-specific links
@@ -71,6 +73,8 @@ if [ -d .mds-harness/.agents ]; then
     mkdir -p .agents
     link .agents/AGENTS.md ../.mds-harness/.agents/AGENTS.md
     link .agents/commands ../.mds-harness/.agents/commands
+    link .agents/agents ../.mds-harness/.agents/agents
+    link .agents/skills ../.mds-harness/.agents/skills
     link AGENTS.md .mds-harness/.agents/AGENTS.md
   fi
   case " $tools " in
@@ -138,6 +142,8 @@ Export `TOOLS` with the saved selection before running, for example `TOOLS='open
       if (-not (Test-Path -LiteralPath '.agents')) { New-Item -ItemType Directory -Path '.agents' | Out-Null }
       Set-MdsLink '.agents/AGENTS.md' '../.mds-harness/.agents/AGENTS.md'
       Set-MdsLink '.agents/commands' '../.mds-harness/.agents/commands'
+      Set-MdsLink '.agents/agents' '../.mds-harness/.agents/agents'
+      Set-MdsLink '.agents/skills' '../.mds-harness/.agents/skills'
       Set-MdsLink 'AGENTS.md' '.mds-harness/.agents/AGENTS.md'
       if ($Tools -ccontains 'claude-code') { Set-MdsLink '.claude/commands' '../.mds-harness/.agents/commands' }
       if ($Tools -ccontains 'opencode') { Set-MdsLink '.opencode/commands' '../.mds-harness/.agents/commands' }

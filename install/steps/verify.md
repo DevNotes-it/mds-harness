@@ -49,6 +49,8 @@ fi
 if [ -d .mds-harness/.agents ]; then
   check_link .agents/AGENTS.md ../.mds-harness/.agents/AGENTS.md
   check_link .agents/commands ../.mds-harness/.agents/commands
+  check_link .agents/agents ../.mds-harness/.agents/agents
+  check_link .agents/skills ../.mds-harness/.agents/skills
   check_link AGENTS.md .mds-harness/.agents/AGENTS.md
   for tool in $tools; do
     case "$tool" in
@@ -117,6 +119,8 @@ VERIFY
   if (Test-Path -LiteralPath '.mds-harness/.agents') {
     Test-MdsLink '.agents/AGENTS.md' '../.mds-harness/.agents/AGENTS.md'
     Test-MdsLink '.agents/commands' '../.mds-harness/.agents/commands'
+    Test-MdsLink '.agents/agents' '../.mds-harness/.agents/agents'
+    Test-MdsLink '.agents/skills' '../.mds-harness/.agents/skills'
     Test-MdsLink 'AGENTS.md' '.mds-harness/.agents/AGENTS.md'
     foreach ($Tool in @($Tools)) {
       switch -CaseSensitive ($Tool) {
