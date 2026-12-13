@@ -27,13 +27,15 @@ bookkeeping. Sweep for forbidden references before every commit/push.
 
 Location: `templates/documents/`. Style: concise sections, tables for structured fields, `{{placeholders}}`, honoring main rule #2 (readable, short, bullets, not too long).
 
-- [ ] PRD.
-- [ ] PDR — MDS-specific. Fields: who decided, why, impact, risks addressed, new risks introduced. Links to affected PRD / ADR / implementation plan. States the meeting-notes link rule.
-- [ ] ADR.
-- [ ] Task definition — must carry metadata: `id`, `title`, `status` (todo/in-progress/blocked/done), `owner`, `branch`, links — so tasks are attributable and discoverable (`/mds-my-current-tasks`, §14).
-- [ ] Implementation plan.
-- [ ] Meeting notes. Include the PDR link rule (small decisions stay inline; non-small impact → separate PDR, linked from the note).
-- [ ] User stories.
+> Built + verified: all 7 templates + `README.md` under `templates/documents/`. Content sweep clean, `{{placeholders}}` consistent.
+
+- [~] PRD.
+- [~] PDR — MDS-specific. Fields: who decided, why, impact, risks addressed, new risks introduced. Links to affected PRD / ADR / implementation plan. States the meeting-notes link rule.
+- [~] ADR.
+- [~] Task definition — must carry metadata: `id`, `title`, `status` (todo/in-progress/blocked/done), `owner`, `branch`, links — so tasks are attributable and discoverable (`/mds-my-current-tasks`, §14).
+- [~] Implementation plan.
+- [~] Meeting notes. Include the PDR link rule (small decisions stay inline; non-small impact → separate PDR, linked from the note).
+- [~] User stories.
 
 Approved additions (2026-07-17): meeting notes + user stories. Optional, not approved (revisit if needed): work item, codebase/project analysis, research note, intake issue.
 
