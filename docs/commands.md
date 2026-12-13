@@ -22,8 +22,14 @@ checkouts stay pristine.
 - Puts `.mds-harness` and every configured repository on its default branch,
   clean and up to date (`git pull --ff-only`; never discards or force-pushes).
 - Reconciles install links (re-runs setup + verify).
-- Registers sibling repositories that are not in `config.yaml` yet (proposes
-  entries for approval) and offers to clone configured ones that are missing.
+- Registers cloned repositories that are not in `config.yaml` yet — scans at
+  any depth, so repositories inside group subfolders are found (proposes
+  entries for approval; asks each one's platform, with a host-based suggestion
+  that is never applied without confirmation).
+- Reconciles the structure: if `config.yaml` no longer matches the on-disk
+  layout (reorganized folders), reports the drift and offers to update
+  `directory` to match disk (with approval); offers to clone configured
+  repositories whose folder is missing.
 
 ## `/mds-config`
 

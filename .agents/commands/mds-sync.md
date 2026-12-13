@@ -1,6 +1,6 @@
 ---
 name: mds-sync
-description: "Check workspace health and sync: keep every repository (including .mds-harness) on its default branch, clean and up to date, reconcile install links, and register repositories from config."
+description: "Check workspace health and sync: keep every repository on its default branch, clean and up to date, reconcile install links, register cloned repositories, and reconcile config with the on-disk structure."
 ---
 
 Sync the MDS Harness workspace. All real work happens in worktrees, so the main checkouts must stay pristine: on their default branch, clean, and up to date.
@@ -12,5 +12,6 @@ Sync the MDS Harness workspace. All real work happens in worktrees, so the main 
    - Pull with fast-forward only: `git pull --ff-only`. If the branch is behind, this updates it; if it has diverged (local commits), report and skip — never rebase or force.
    - Never change remotes here. `.mds-harness` `origin` is the team repository; project repositories keep their configured `url`.
 3. **Reconcile links.** Re-run `install/steps/default-setup.md` and `install/steps/verify.md` with the saved ADE selection so the links match: correct links are kept, missing ones are created, conflicts are reported, nothing is overwritten.
-4. **Register repositories.** List sibling folders in the project root that are git repositories but not in the config; propose entries (`url`, `common_name`, `directory`, `default_branch`) for the developer's approval before writing, preserving existing comments and order. For configured repositories whose `directory` is missing, offer to clone them (show the exact command first).
-5. Report per repository: synced / already up to date / skipped (dirty, diverged, or not on the default branch), then the link results, the repositories registered or cloned, and any issues left for the developer.
+4. **Register cloned repositories.** Scan the workspace for git repositories that are not in the config — at any depth, so repositories inside group subfolders are found (skip `.mds-harness/`, `node_modules/`, and other build/cache noise). For each, propose an entry (`url`, `common_name`, `directory` path, `default_branch`) for the developer's approval before writing, preserving existing comments and order. Ask each repository's **platform** (`github` / `gitlab`); if the remote URL's host indicates one, mention it as a suggestion but never set it without confirmation.
+5. **Reconcile structure.** Compare `config.yaml` with the on-disk layout. If a configured repository's `directory` no longer matches where it lives (the developer reorganized folders), report the drift and offer to update `directory` to match disk, with approval. For configured repositories whose `directory` is missing from disk, offer to clone them (show the exact command first).
+6. Report per repository: synced / already up to date / skipped (dirty, diverged, or not on the default branch), then the link results, the repositories registered or cloned, the structure drift reconciled, and any issues left for the developer.
