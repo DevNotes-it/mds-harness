@@ -13,6 +13,8 @@ projects do not carry it as context.
 - `prd/` — Product Requirements Documents.
 - `pdr/` — Product Decision Records.
 - `architecture/` — architecture documents and revisions.
+- `continuity.md` — handoff snapshot (current state, next steps, context) for
+  resuming work on another instance; points to the living checklist in `.memory/`.
 
 Convention: **decisions** go in `adr/` (technical) or `pdr/` (product);
 **requirements** go in `prd/`; structure in `architecture/`.
