@@ -23,11 +23,15 @@ projects: []
   #     repository: api-docs          # common_name of a repository listed below
   #     path: docs/                   # path within that repository
 
-# Every repository in the workspace.
+# Every repository in the workspace. `directory` is a path relative to the
+# project root. It may include subfolders to group repositories (e.g.
+# backend/api), which keeps the root clean when a workspace holds many repos
+# or serves several projects from one team harness repo. A plain folder name
+# (directory: api) is just a path with no subfolder.
 repositories: []
-  # - url: git@github.com:DevNotes-it/example.git
-  #   common_name: example
-  #   directory: example
+  # - url: git@github.com:Team/api.git
+  #   common_name: api
+  #   directory: backend/api          # path relative to the project root (subfolders allowed)
   #   default_branch: main
   #   platform: github                # github | gitlab (confirmed, not guessed)
   #   projects: [backend]             # projects this repository belongs to

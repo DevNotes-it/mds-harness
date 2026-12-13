@@ -9,8 +9,15 @@ After installation, the project root looks like this:
   AGENTS.md                     # link to .mds-harness/.agents/AGENTS.md
   .agents/                      # real directory with links into .mds-harness/.agents
   .claude/ .github/ .opencode/ .cursor/   # ADE-specific links, only for selected ADEs
-  <repository folders>/         # your project's repositories (siblings of .mds-harness)
+  <group folders>/              # optional subfolders that group repositories
+    <repository>/               # a repository, at its `directory` path (e.g. backend/api)
 ```
+
+Repositories are not required to sit flat at the root. Each one lives at the
+`directory` path set in `.mds-harness/config.yaml`, which may include subfolders
+(`backend/api`, `frontend/web`). Grouping repositories into subfolders keeps the
+root clean when a workspace holds many repositories or serves several projects
+from one team harness repo.
 
 ## The links
 
