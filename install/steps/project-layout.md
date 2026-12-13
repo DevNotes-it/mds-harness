@@ -11,14 +11,20 @@ This step explains the layout the installation produces and records where things
   AGENTS.md                 # link to .mds-harness/.agents/AGENTS.md
   .agents/                  # real directory with links into .mds-harness/.agents
   .claude/ .github/ .opencode/ .cursor/   # ADE-specific links, only for selected ADEs
-  <repository folders>/     # the project's own repositories, siblings of .mds-harness
+  <group folders>/          # optional subfolders that group repositories
+    <repository>/           # a repository, at its `directory` path (e.g. backend/api)
 ```
+
+Repositories are not required to sit flat at the root. Each lives at the
+`directory` path set in `config.yaml`, which may include subfolders
+(`backend/api`, `frontend/web`) to keep the root clean when a workspace holds
+many repositories or serves several projects from one team harness repo.
 
 ## Configuration files
 
 | File | Owner | Purpose | Created by |
 |---|---|---|---|
-| `.mds-harness/config.yaml` | Team | Lists the project repositories (`url`, `common_name`, `directory`, `default_branch`) and the `harness` source/version block | [Retarget the team repository](retarget-repository.md) at install; repository entries are added later by `/mds-sync` |
+| `.mds-harness/config.yaml` | Team | Lists the `projects` and the project repositories (`url`, `common_name`, `directory`, `default_branch`, `platform`, `projects`) and the `harness` source/version block | [Retarget the team repository](retarget-repository.md) creates it at first install; [Workspace setup](workspace-setup.md) registers and clones repositories; `/mds-sync` reconciles later |
 | `.mds-user-config.yaml` | Developer (local) | ADE selection and other personal preferences | [Choose ADEs](choose-ades.md) |
 
 `.mds-user-config.yaml` is personal: keep it out of version control by adding it to the repository-local Git exclude (`.git/info/exclude`) when the project root is a Git repository. Never store personal preferences in `.mds-harness/config.yaml`.
@@ -29,10 +35,12 @@ This step explains the layout the installation produces and records where things
 
 ```yaml
 repositories:
-  - url: git@github.com:DevNotes-it/example.git
-    common_name: example          # short name used in conversation
-    directory: example            # folder next to .mds-harness
+  - url: git@github.com:Team/api.git
+    common_name: api              # short name used in conversation
+    directory: backend/api        # path relative to the project root (subfolders allowed)
     default_branch: main          # the remote's default branch
+    platform: github              # github | gitlab (confirmed, not guessed)
+    projects: [backend]           # projects this repository belongs to
 ```
 
-During installation this step only explains the format. Entries are added later, when the developer or `/mds-sync` clones and registers repositories; installation itself never clones project repositories.
+The [Workspace setup](workspace-setup.md) step registers repositories found on disk and clones configured ones to their `directory` paths. After installation, `/mds-sync` keeps the config and the disk in sync, and `/mds-project-create` / `/mds-project-edit` manage projects.

@@ -20,6 +20,9 @@ steps:
   - id: verify
     title: Verify
     file: steps/verify.md
+  - id: workspace-setup
+    title: Workspace setup
+    file: steps/workspace-setup.md
   - id: complete-installation
     title: Complete installation
     file: steps/complete-installation.md
