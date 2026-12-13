@@ -40,6 +40,31 @@ Change settings, then re-run setup + verify.
 - **Repository list** (`.mds-harness/config.yaml`, team): add or change entries
   (proposes the YAML for approval before writing).
 
+## Projects
+
+Manage the `projects` list in `.mds-harness/config.yaml`. Both commands show
+the exact YAML change and ask for approval before writing, preserving
+comments and order; both offer to commit the change to the team repository —
+never pushing without approval.
+
+### `/mds-project-create`
+
+Create a project and assign repositories to it.
+
+- Asks for `id` (lowercase kebab), `name`, and `description`.
+- Suggests repository groupings from the folder structure (e.g. everything
+  under `backend/`); registers a repository first if one is needed but not
+  registered yet (platform asked, never guessed).
+
+### `/mds-project-edit`
+
+Edit an existing project.
+
+- Change `name`, `description`, or the `docs` location; add or remove
+  repository membership.
+- Removing a reference or a whole project never deletes repositories or
+  folders; removing a project needs explicit confirmation.
+
 ## `/mds-changelog [repo]`
 
 Generate a changelog from Conventional Commits.
