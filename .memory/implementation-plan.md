@@ -95,7 +95,8 @@ Flow/type model (2026-12-13): flows = fast track · task · epic · spike/resear
   - **`/mds-project-edit`:** edit a project (add/remove repos, docs location, etc.).
   - **Resumable install:** every step idempotent + re-runnable; re-running `install.md` resumes. Progress inferred from real state (is `.mds-harness` cloned? origin retargeted? links set? config populated? projects configured?), not a fragile flag. Guided project setup reads `config.yaml` to continue cleanly.
   - **Subfolder support (2026-12-13):** `directory` is a path that may include subfolders (`backend/api`); encoded in `config.example.yaml` + `docs/workspace-layout.md` + requirements §13.
-  - **Build order:** 1) `/mds-sync` extension + platform recognition → 2) Workspace-setup step + resumable install → 3) `/mds-project-create` + `/mds-project-edit` → 4) identity capture (§14).
+  - **Install modes (added 2026-12-14):** install must recognize **first install** (no config → full guided flow) vs **configured workspace** (a new dev cloned the already-configured team harness repo → skip clone+retarget, set up links, clone the configured repos to their `directory` paths, never re-guide projects) vs **partial/resumed** (detect state, resume at first incomplete point). State detected from real artifacts, never a flag.
+  - **Build order:** 1) ✅ `/mds-sync` extension + platform recognition (commit `483e797`) → 2) ✅ Workspace-setup step + resumable install + install-mode detection (built 2026-12-14; materialize pattern dry-run verified: subfolder clone / idempotent re-run / conflict-preserve) → 3) `/mds-project-create` + `/mds-project-edit` → 4) identity capture (§14).
 
 ## Phase 5 — Per-repo documentation definitions
 
