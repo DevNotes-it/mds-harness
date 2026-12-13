@@ -250,9 +250,11 @@ repositories:
 - **Tasks attach to users:** each task records its `owner`; the user can later see what they were working on.
 - **Recognizing in-progress tasks (work is on branches):** a task is a branch; the branch carries its task definition, memory, and implementation plan. The task definition holds structured metadata — `id`, `title`, `status` (todo / in-progress / blocked / done), `owner`, `branch`, links. To find in-progress tasks: enumerate branches, read each branch's task definition, filter by status (and by owner for "my" tasks).
 - **Command:** `/mds-my-current-tasks` — the current user's tasks in progress (optionally recently completed).
+- **Resolved (2026-12-13):** planning artifacts live in the **team harness repo** (a dedicated top-level area, e.g. `sdlc/`), organized per project. The team harness repo is the "planning brain": implementation plans, task definitions, epic analysis, spike findings, and skip/decision records all persist there on `main`. **Code never goes there** — code stays in the project repos' worktrees/branches; the task definition's `branch` field links out to it. This also simplifies discovery: `/mds-my-current-tasks` reads the artifacts area (filter by `owner` + `status`), no branch enumeration.
+- **Reconciled with "protected, stays on main":** the protection is about keeping *code/work* out of the harness. The artifacts area is team data — a normal writable area, exempt from `/mds-update` managed paths (Phase 6 manifest `excluded_paths`).
+- **Resolved (2026-12-13) — artifact flow to `main`:** **always PR/MR + merge.** Every change to the `sdlc/` area (plans, task defs, status flips, skip/decision notes) goes through a branch in the harness repo → PR/MR → merge. Uniform + fully reviewed; the coordinator automates the mechanics (branch name, PR/MR via `gh`/`glab`, description from template) so it stays fast. Consequence: task execution touches two repos — code PR/MR in the code repo + record PR/MR in the harness repo.
 - **Open (need decisions):**
-  - Where task artifacts live. `.mds-harness` is protected and stays on `main`, so project task work should not be committed there — project repos on task branches/worktrees, or a dedicated task area?
-  - Task-definition path convention (where on the branch it sits).
+  - Exact artifacts folder name + nesting (proposed `sdlc/<project-id>/{epics,tasks,spikes}/<ticket>-<slug>/`).
   - How the user-config identity maps to a task's `owner` (git email? handle?).
 
 ## Jargon
@@ -263,14 +265,15 @@ repositories:
 
 ## Open questions
 
-1. `/mds-scan`: separate command/step vs detection folded into install + `/mds-sync`? (see §5)
-2. Ticket worktree dir: exact naming format for "ticket number + slug"?
+1. ~~`/mds-scan`: separate command/step vs detection folded into install + `/mds-sync`?~~ Resolved (2026-12-13): fold platform detection into install + `/mds-sync`; no separate `/mds-scan`. Ask + store `platform` per repo; auto-detect only as a suggestion.
+2. ~~Ticket worktree dir: exact naming format for "ticket number + slug"?~~ Resolved (2026-12-13): `.worktrees/<ticket>-<slug>/` — tracker id normalized to lowercase kebab + lowercase kebab slug joined by `-` (e.g. `.worktrees/mds-42-add-changelog/`); branch name mirrors it.
 3. Customization precedence order (repo-specific vs project-wide vs harness default)?
 4. ~~Document types~~ Resolved (2026-07-17): approved set = PRD, PDR, ADR, task definition, implementation plan + meeting notes + user stories. Work item / analysis / research / intake stay optional.
-5. PR/MR tooling + auth model for the agent (`gh`/`glab` CLIs? tokens? per-platform config fields?)
+5. ~~PR/MR tooling + auth model for the agent~~ Resolved (2026-12-13): `gh` (GitHub) / `glab` (GitLab) CLIs using the developer's existing login; harness stores no tokens; per-repo `platform` picks the CLI.
 6. ~~Convention for commits and PR/MR titles~~ Resolved (2026-07-17): Conventional Commits — see §12.
 7. Where per-repo documentation locations live (§4) — config.yaml schema addition?
 8. Contribution tool command name (§7) — `/mds-propose`, `/mds-contribute`, other?
+16. Project definition + repo selection (§13): where/how does a workspace define `projects` and map repos→projects? Nothing currently does (install explains the format; `/mds-config` edits repos only). A `/mds-project-create` command (or extending `/mds-config`) is a candidate. Investigate the install flow + config schema first. (Raised 2026-12-13.)
 9. ~~Update mechanism (§10)~~ Approved (2026-07-17): manifest model confirmed (managed/excluded + staged copy + backup + re-run setup + PR).
 10. ~~Update tool runtime (§10 Tooling)~~ Decided (2026-07-17): **Python** for all mds-harness tools (ADR `docs/design/adr/0001-python-for-tools.md`).
 11. ~~Multi-project workspace topology (§13)~~ Resolved (2026-07-17): one workspace holds several projects.

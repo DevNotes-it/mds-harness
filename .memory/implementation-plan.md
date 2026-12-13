@@ -66,15 +66,29 @@ Can be pulled forward at any time — it validates the existing flow, not new wo
 
 ## Phase 4 — Gates + flows + fast track
 
-Resolve first: Q1 (`/mds-scan` placement), Q2 (worktree naming), Q5 (PR/MR tooling + auth), Q6 (commit / PR-title convention).
+Resolved (2026-12-13): Q1 — fold platform detection into install + `/mds-sync` (no `/mds-scan`); Q2 — `.worktrees/<ticket>-<slug>/`, tracker id as-is (lowercase kebab); Q5 — `gh`/`glab` CLIs with the developer's existing login; Q6 — Conventional Commits.
 
-- [ ] Define gates: when each document type (PRD / PDR / ADR / task definition / implementation plan) must be created.
-- [ ] Define flows: how work moves through the SDLC.
-- [ ] Define fast track: small changes / fixes; always worktree `.worktrees/<ticket>-<slug>`; draft PR/MR auto-created on origin; description updated during planning + implementation.
-- [ ] Platform recognition (github vs gitlab): ask the developer + store in config; auto-detect as a suggestion only (no domain guessing).
-- [ ] PR/MR description template + commit / PR-title convention.
-- [ ] Task tracking (§14): capture user identity at install → `.mds-user-config.yaml` (name + git identity).
-- [ ] `/mds-my-current-tasks` command + branch-based task discovery: a task is a branch carrying its task definition/memory/plan; enumerate branches, read the task definition (status/owner), filter by status + owner. (Task-artifact location open — see §14.)
+Flow/type model (2026-12-13): flows = fast track · task · epic · spike/research · hotfix. Task **type** = metadata (`quick-fix`, `bug`, `feature`, `chore`, `refactor`, `docs`, **`devops`**); **flow chosen by size**, spike/hotfix override by nature. `bug` adds reproduce → isolate → regression-test. Coordinator = default agent; infers flow from description (asks 1–2 only if unclear); skips allowed but recorded in the task definition. Commands `/mds-start-work` · `/mds-resume-work` · `/mds-close-work`. Coordinator/flows built as **skills** (on-demand), not subagents — the coordinator is the default agent.
+
+**Phase 4a — flows + agents + memory + commands + linking (built 2026-12-13):**
+
+- [x] Define gates + flows → `docs/flows/` (README + fast-track / task / epic / spike-research / hotfix), source of truth; `sdlc-flows` skill is a thin router.
+- [x] Analysis roles → 9 agent definitions in `.agents/agents/` (coordinator + business-analyst / architect / qa / devops / implementator / code-reviewer / security / researcher), MDS-original.
+- [x] Agent model (hybrid) → coordinator runs passes, delegates review/heavy/overflow to subagents; token guard in coordinator + AGENTS.md. **Per-ADE agent-file generator = deferred (4a-gen, after the flow proves out).**
+- [x] Fast track + hotfix → `docs/flows/`; worktree `.worktrees/<ticket>-<slug>`; draft PR/MR via `/mds-start-work`.
+- [x] PR/MR description template → `templates/pr-description.md`.
+- [x] Memory contract → `docs/flows/memory.md` + `templates/agent-memory.md` + `templates/handover.md`; memories colocated under each task/epic dir; one owner per file; scoped-read briefs; compact handoffs.
+- [x] Commands → `/mds-start-work`, `/mds-resume-work`, `/mds-close-work` (thin, delegate to coordinator).
+- [x] AGENTS.md → "Coordinator (default role)" + delegation policy.
+- [x] Install linking → `.agents/agents` + `.agents/skills` added to `default-setup.md` + `verify.md`; dry-run verified (create / idempotent / conflict-preserve / verify-OK).
+- [x] Artifact lifecycle + always-PR/MR flow → encoded in coordinator + commands.
+
+**Phase 4b/remaining:**
+
+- [ ] Platform recognition (github vs gitlab): ask the developer + store in config; auto-detect as a suggestion only (no domain guessing). Fold into install + `/mds-sync`.
+- [ ] Task tracking (§14): capture user identity at install → `.mds-user-config.yaml` (name + git identity). Task discovery is folded into `/mds-resume-work` (lists in-progress tasks filtered by owner + status in `sdlc/`); no separate `/mds-my-current-tasks` unless the developer wants one.
+- [ ] Per-ADE agent-file generator (model/effort config + tiers) — deferred.
+- [ ] **Investigate: project definition + repo selection** (raised 2026-12-13). How/where does a workspace define `projects` + map repos→projects? Current state: `config.yaml` has `projects` (id/name/description/docs) + `repositories` (…`projects:[ids]`, many-to-many), but install only *explains* the format (`project-layout.md`); `/mds-sync` registers repositories; `/mds-config` edits ADE selection + repository list only. **Nothing defines projects or assigns repos to projects.** Consider a `/mds-project-create` command (or extend `/mds-config`) to define projects + select their repos. Review the install flow + config schema before designing.
 
 ## Phase 5 — Per-repo documentation definitions
 
@@ -107,9 +121,21 @@ Resolve Q8.
 - [ ] Serves the self-improvement "contribute upstream" path (§9).
 - [ ] `docs/` page for it.
 
+## Phase 8 — Metrics + cost tracking (post-merge, NOT a merge-gate blocker)
+
+Hook that captures LLM response metadata per call → `metrics.json` + `metrics.md` in the task dir, so we can estimate token cost per task and analyze which agent uses how many tokens.
+
+- [ ] Design the per-call metadata schema: input/output/total tokens, cached tokens, reasoning tokens, model + provider, **agent/role**, task id, session id, timestamp, TPS, TTFT, duration, status/retries, estimated cost (tokens × model price).
+- [ ] Store `metrics.json` (append-only, one entry per call) + render `metrics.md` (totals, cost, per-agent breakdown, per-model breakdown, cache savings) under each task dir.
+- [ ] Build the hook that captures response metadata → appends `metrics.json`. **ADE-dependent:** verify per ADE which hook/event API exposes token metadata; degrade gracefully + report the gap where it does not.
+- [ ] Python tool (ADR 0001): aggregate `metrics.json` → `metrics.md`, compute cost, roll up per-agent totals across tasks.
+- [ ] Decide granularity: per task dir (primary) + a cross-task rollup for per-agent analytics.
+- [ ] `docs/` page for it (after build).
+
 ## Merge gate
 
 - [ ] Phases 1–7 complete (at minimum: templates, gates, flows + fast track, doc definitions, customization + self-improvement, contribution tool).
 - [ ] Install dry-run passes.
 - [ ] `docs/` up to date.
 - [ ] Then merge `feat/mds-install-flow` → `main`.
+- [ ] Phase 8 (metrics/cost) is post-merge — do not block the merge on it.
