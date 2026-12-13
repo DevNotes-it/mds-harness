@@ -31,7 +31,7 @@ check_link() {
 }
 
 if [ -z "${TOOLS:-}" ] && [ -f .mds-user-config.yaml ]; then
-  tools=$(sed -n 's/^[[:space:]]*selected:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p' .mds-user-config.yaml | head -n 1 | tr -d ' "')
+  tools=$(sed -n 's/^[[:space:]]*selected:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p' .mds-user-config.yaml | head -n 1 | tr -d '"' | tr ',' ' ' | tr -s ' ')
   printf 'note: ADE selection read from .mds-user-config.yaml: %s\n' "${tools:-none}"
 fi
 printf 'ADE selection: %s\n' "${tools:-none}"
