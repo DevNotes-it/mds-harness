@@ -222,7 +222,7 @@ Goal: a team works on several projects with ONE team harness repo, not one per p
 
 Decisions (2026-07-17) — encoded into `config.example.yaml` after confirm:
 
-- **Topology:** one workspace holds several projects. Workspace root = `.mds-harness/` + all repos as sibling folders; `projects` groups them.
+- **Topology:** one workspace holds several projects. Workspace root = `.mds-harness/` + repositories; `projects` groups them. Repositories live at their `directory` path, which **may include subfolders** (e.g. `backend/api`) to group them — keeps the root clean with many repos or several projects served from one harness repo. (Subfolder support added 2026-12-13; `directory` is a path, backward-compatible with a plain folder name.)
 - **Cardinality: many-to-many.** A project holds many repos (be / fe / iac / … — can be hundreds). A repo can belong to several projects (e.g. an argo-config repo). Each repo lists its projects (`projects: [ids]`); project→repos is derived by filtering.
 - **Docs location (first iteration):** point to a repo that is in the config + a specific path in it — `docs.repository` (a repo `common_name`) + `docs.path`. Per-doc-type refinement later.
 - **Shared config:** `config.yaml` stays shared/committed (one team repo); directories standardized in it.

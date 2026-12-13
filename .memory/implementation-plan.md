@@ -88,7 +88,14 @@ Flow/type model (2026-12-13): flows = fast track · task · epic · spike/resear
 - [ ] Platform recognition (github vs gitlab): ask the developer + store in config; auto-detect as a suggestion only (no domain guessing). Fold into install + `/mds-sync`.
 - [ ] Task tracking (§14): capture user identity at install → `.mds-user-config.yaml` (name + git identity). Task discovery is folded into `/mds-resume-work` (lists in-progress tasks filtered by owner + status in `sdlc/`); no separate `/mds-my-current-tasks` unless the developer wants one.
 - [ ] Per-ADE agent-file generator (model/effort config + tiers) — deferred.
-- [ ] **Investigate: project definition + repo selection** (raised 2026-12-13). How/where does a workspace define `projects` + map repos→projects? Current state: `config.yaml` has `projects` (id/name/description/docs) + `repositories` (…`projects:[ids]`, many-to-many), but install only *explains* the format (`project-layout.md`); `/mds-sync` registers repositories; `/mds-config` edits ADE selection + repository list only. **Nothing defines projects or assigns repos to projects.** Consider a `/mds-project-create` command (or extend `/mds-config`) to define projects + select their repos. Review the install flow + config schema before designing.
+- [ ] **Project management flow + resumable install** (confirmed 2026-12-14). Nothing currently defines `projects` or maps repos→projects. Design:
+  - **`/mds-sync` (extend):** register cloned repos not in config (scan at any depth, respect subfolder `directory` paths); reconcile structure changes (config ↔ disk, e.g. reorganized dirs) on approval; ask each repo's **platform** (auto-detect = suggestion only, never silent-guess).
+  - **New install step "Workspace setup"** (after verify): scan workspace → register repos → guided first projects → after each, ask *add next or stop*.
+  - **`/mds-project-create`:** create a project + assign repos; suggest groupings from the existing subfolder structure.
+  - **`/mds-project-edit`:** edit a project (add/remove repos, docs location, etc.).
+  - **Resumable install:** every step idempotent + re-runnable; re-running `install.md` resumes. Progress inferred from real state (is `.mds-harness` cloned? origin retargeted? links set? config populated? projects configured?), not a fragile flag. Guided project setup reads `config.yaml` to continue cleanly.
+  - **Subfolder support (2026-12-13):** `directory` is a path that may include subfolders (`backend/api`); encoded in `config.example.yaml` + `docs/workspace-layout.md` + requirements §13.
+  - **Build order:** 1) `/mds-sync` extension + platform recognition → 2) Workspace-setup step + resumable install → 3) `/mds-project-create` + `/mds-project-edit` → 4) identity capture (§14).
 
 ## Phase 5 — Per-repo documentation definitions
 
