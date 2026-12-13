@@ -17,3 +17,4 @@ This file is the canonical project-level instruction source for projects install
 - Ask before destructive actions: never delete, move or rename files, folders or repositories, change remotes, or push, without the developer's explicit approval.
 - When a command or step reports a conflict, preserve the existing file and report the conflict; never overwrite it silently.
 - Commit with intent: use Conventional Commits (`type(scope): subject`) so a changelog and a list of new/changed functionality can be generated from the commit messages. `feat` and `fix` drive the changelog; keep scopes meaningful.
+- Keep docs current: when a feature or behavior changes, update its documentation in the same effort. Document only what exists — never document features that are not built yet.
