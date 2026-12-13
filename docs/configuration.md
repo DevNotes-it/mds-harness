@@ -32,10 +32,14 @@ projects, and a repository can belong to several projects.
 |---|---|
 | `url` | Clone URL. |
 | `common_name` | Short name used in conversation. |
-| `directory` | Folder next to `.mds-harness`. |
+| `directory` | Path relative to the project root; may include subfolders to group repositories (e.g. `backend/api`). |
 | `default_branch` | The remote's default branch. |
 | `platform` | `github` or `gitlab` (confirmed, not guessed). |
 | `projects` | Ids of the projects this repo belongs to. |
+
+Repositories are registered and cloned by the `workspace-setup` install step;
+`/mds-sync` reconciles the config with the disk afterwards, and
+`/mds-project-create` / `/mds-project-edit` manage the project assignments.
 
 ## `.mds-user-config.yaml` — developer, local
 

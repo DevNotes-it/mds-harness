@@ -11,8 +11,19 @@ An agent installs MDS Harness into a project. You bootstrap it from
 3. Attach the cloned `install.md` as context and prompt: **"install mds harness"**.
 
 To re-run or repair an existing install, attach `.mds-harness/install.md` the
-same way. Re-runs are idempotent: correct links are kept, conflicts are
-reported, nothing is overwritten.
+same way. Re-runs are idempotent: the installer detects the install state,
+resumes from the first incomplete point, keeps correct links, and reports
+conflicts without overwriting.
+
+## Install modes
+
+The installer detects where the installation stands first:
+
+| Situation | Detected by | What runs |
+|---|---|---|
+| **First install** | no team config yet — `config.yaml` missing, or `origin` still points to the upstream source | `.mds-harness` holds a clone of the original MDS Harness repo; the install **changes `origin` to the team repo**, creates the config, then `workspace-setup` registers the repos on disk and guides the first projects |
+| **Configured workspace** | `config.yaml` exists + is populated + `origin` is the team repo (a new developer who cloned the already-configured team harness repo, or a re-run) | skips clone + retarget; sets up links; `workspace-setup` clones the configured repositories to their `directory` paths — projects are not re-guided |
+| **Partial / resumed** | mixed state (config created but not retargeted, links half-made) | reports what is done and missing, runs the steps in order; settled answers are reused |
 
 ## Steps
 
@@ -27,16 +38,24 @@ The agent runs these in order (from `install/steps.yaml`):
 | choose-ades | Asks which ADEs to configure; saves the choice to `.mds-user-config.yaml`. |
 | default-setup | Creates the shared and ADE-specific links. |
 | verify | Checks every link; reports problems, changes nothing. |
+| workspace-setup | Materializes the workspace: clones configured repositories to their `directory` paths; on a first install, registers repos found on disk and guides the first projects. |
 | complete-installation | Summarizes; tells you to reload your ADEs. |
 
 ## What it asks for
 
-The install never guesses. It asks for:
+The install never guesses. On a first install it asks for:
 
 - a **release tag** to clone (e.g. `v0.1.0`),
 - your **team harness repository URL** — a clean, empty Git repo (required; the
   install stops without it),
-- your **ADE selection**.
+- your **ADE selection**,
+- per repository found on disk: its **platform** (`github` / `gitlab`; a
+  host-based suggestion is offered but never applied without confirmation),
+- per first project: `id`, `name`, `description`, and which repositories
+  belong to it (groupings from the subfolder structure are suggested).
+
+On a configured workspace it asks nothing that the config already answers —
+it materializes what is missing and reports the rest.
 
 ## Retarget model
 
