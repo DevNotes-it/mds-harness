@@ -30,7 +30,7 @@ Location: `templates/documents/`. Style: concise sections, tables for structured
 - [ ] PRD.
 - [ ] PDR — MDS-specific. Fields: who decided, why, impact, risks addressed, new risks introduced. Links to affected PRD / ADR / implementation plan. States the meeting-notes link rule.
 - [ ] ADR.
-- [ ] Task definition.
+- [ ] Task definition — must carry metadata: `id`, `title`, `status` (todo/in-progress/blocked/done), `owner`, `branch`, links — so tasks are attributable and discoverable (`/mds-my-current-tasks`, §14).
 - [ ] Implementation plan.
 - [ ] Meeting notes. Include the PDR link rule (small decisions stay inline; non-small impact → separate PDR, linked from the note).
 - [ ] User stories.
@@ -66,6 +66,8 @@ Resolve first: Q1 (`/mds-scan` placement), Q2 (worktree naming), Q5 (PR/MR tooli
 - [ ] Define fast track: small changes / fixes; always worktree `.worktrees/<ticket>-<slug>`; draft PR/MR auto-created on origin; description updated during planning + implementation.
 - [ ] Platform recognition (github vs gitlab): ask the developer + store in config; auto-detect as a suggestion only (no domain guessing).
 - [ ] PR/MR description template + commit / PR-title convention.
+- [ ] Task tracking (§14): capture user identity at install → `.mds-user-config.yaml` (name + git identity).
+- [ ] `/mds-my-current-tasks` command + branch-based task discovery: a task is a branch carrying its task definition/memory/plan; enumerate branches, read the task definition (status/owner), filter by status + owner. (Task-artifact location open — see §14.)
 
 ## Phase 5 — Per-repo documentation definitions
 

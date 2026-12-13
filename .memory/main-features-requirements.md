@@ -244,6 +244,17 @@ repositories:
     projects: [backend]    # projects this repo belongs to (can be several)
 ```
 
+## 14. User identity + task tracking (`/mds-my-current-tasks`)
+
+- **User identity at install:** capture the user in `.mds-user-config.yaml` (personal, never committed): name + git identity (email) + optional handle. This is the "me" that task queries match against.
+- **Tasks attach to users:** each task records its `owner`; the user can later see what they were working on.
+- **Recognizing in-progress tasks (work is on branches):** a task is a branch; the branch carries its task definition, memory, and implementation plan. The task definition holds structured metadata — `id`, `title`, `status` (todo / in-progress / blocked / done), `owner`, `branch`, links. To find in-progress tasks: enumerate branches, read each branch's task definition, filter by status (and by owner for "my" tasks).
+- **Command:** `/mds-my-current-tasks` — the current user's tasks in progress (optionally recently completed).
+- **Open (need decisions):**
+  - Where task artifacts live. `.mds-harness` is protected and stays on `main`, so project task work should not be committed there — project repos on task branches/worktrees, or a dedicated task area?
+  - Task-definition path convention (where on the branch it sits).
+  - How the user-config identity maps to a task's `owner` (git email? handle?).
+
 ## Jargon
 
 - **Team harness repo** (team repo): the team's own copy of mds-harness. `.mds-harness` `origin` points here. Seeded from a pinned release at install; carries team data (`config.yaml`, customizations, `repos-data/`). Updates merge new upstream releases into its `main`.
