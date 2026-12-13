@@ -36,6 +36,7 @@ After installation these slash commands are available (prefix `mds-`):
 - **`/mds-update [version|branch]`** — move `.mds-harness` to a specific release, a branch, or (with no argument) the latest from the canonical source; records `previous_version`, `version`, and `updated` in `config.yaml`, then re-runs the install steps.
 - **`/mds-sync`** — keep every repository (including `.mds-harness`) on its default branch, clean and up to date, reconcile install links, and register repositories from `config.yaml`.
 - **`/mds-config`** — change settings: the local ADE selection (`.mds-user-config.yaml`) or the team repository list (`.mds-harness/config.yaml`), then re-run setup and verify.
+- **`/mds-changelog [repo]`** — generate a changelog from Conventional Commits for a repository: run the deterministic tool, format it with the changelog-format skill, then offer to save and commit it.
 
 ## Layout after installation
 
@@ -58,6 +59,7 @@ After installation these slash commands are available (prefix `mds-`):
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Project instructions linked into installed projects |
 | [.agents/commands/](.agents/commands/) | Slash commands installed into projects (`/mds-update`, `/mds-sync`, `/mds-config`) |
 | [config.example.yaml](config.example.yaml) | Template for the team's `.mds-harness/config.yaml` |
+| [docs/](docs/README.md) | User documentation: installation, commands, configuration, workspace layout |
 
 ## Roadmap
 
