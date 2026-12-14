@@ -1,8 +1,7 @@
-# MDS Harness — requirements for main (pre-merge)
+# MDS Harness — requirements for main (merged as v1.0.0)
 
 Captured: 2026-07-17, from conversation with Dariusz.
-Status: working notes — NOT implemented yet.
-Merge gate: `feat/mds-install-flow` (pushed, unmerged) will NOT be merged to `main` until the functionality below exists.
+Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). Phase 8 (metrics/cost) remains as post-merge work.
 
 ## Main rules (govern everything)
 
@@ -285,4 +284,4 @@ repositories:
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state: branch `feat/mds-install-flow`, pushed through `9ddd9d8`. **Uncommitted:** multi-project config schema (`config.example.yaml`), AGENTS.md commit rule + config description, changelog tool/command/skill (`.agents/tools|commands|skills`), memory updates. `main` untouched (`b32bee5`). Next: commit this batch, then Phase 1 (SDLC templates).
+- Current repo state (2026-12-14): `main` is canonical at the v1.0.0 merge commit (`bb9452f`); Phases 0–7 merged via PR #1. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: Phase 8 (metrics/cost) — see `implementation-plan.md`.
