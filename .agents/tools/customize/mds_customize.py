@@ -37,6 +37,10 @@ import sys
 
 AGENT_SUBDIRS = ("commands", "agents", "skills")
 ROOT_FILE = "AGENTS.md"
+# Only these top-level paths mirror customizable harness content. Anything else
+# under customizations/ (e.g. the descriptive READMEs, selfimprovements/ staging)
+# is structural, not a customization, and is never materialized.
+CUSTOMIZABLE_TOPS = set(AGENT_SUBDIRS) | {ROOT_FILE}
 
 
 def die(message, code=1):
@@ -62,12 +66,19 @@ def walk_files(root):
 
 
 def compute_effective(harness_agents, customizations):
-    """(effective, overridden, added): customization wins over harness."""
+    """(effective, overridden, added): customization wins over harness.
+
+    Only customization files under a customizable top-level path (commands/,
+    agents/, skills/, AGENTS.md) are considered; descriptive / structural files
+    elsewhere under customizations/ are ignored.
+    """
     harness = walk_files(harness_agents)
     custom = walk_files(customizations)
     effective = dict(harness)
     overridden, added = [], []
     for rel, src in custom.items():
+        if rel.split("/")[0] not in CUSTOMIZABLE_TOPS:
+            continue
         (overridden if rel in effective else added).append(rel)
         effective[rel] = src
     return effective, sorted(overridden), sorted(added)

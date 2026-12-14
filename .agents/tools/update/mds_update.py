@@ -35,6 +35,10 @@ CONFIG_NAME = "config.yaml"
 VERSIONS_DIR = ".versions"
 CUSTOMIZATION_ROOT = "customizations"   # team data; mirrors .agents/ rel-paths
 AGENTS_REL = ".agents"                  # customizations override harness defaults here
+# Only these top-level paths mirror customizable harness content; anything else
+# under customizations/ (descriptive READMEs, selfimprovements/ staging) is not
+# a customization and is ignored by the conflict check.
+CUSTOMIZABLE_TOPS = ("commands", "agents", "skills", "AGENTS.md")
 
 
 # --------------------------------------------------------------------------
@@ -491,6 +495,8 @@ def cmd_conflicts(args):
     cus_files = walk_files(os.path.join(harness, CUSTOMIZATION_ROOT))
     items = []
     for rel, cus_path in sorted(cus_files.items()):
+        if rel.split("/")[0] not in CUSTOMIZABLE_TOPS:
+            continue  # descriptive / structural file, not a customization
         managed_rel = f"{AGENTS_REL}/{rel}"   # customizations mirror .agents/
         cur = os.path.join(harness, managed_rel)
         tgt = os.path.join(staged, managed_rel)
