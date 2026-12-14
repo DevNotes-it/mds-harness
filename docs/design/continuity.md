@@ -4,16 +4,17 @@ Handoff snapshot for continuing MDS Harness work on another instance or session.
 It captures the current state and next steps. The living checklist stays in
 `.memory/`; this doc points to it.
 
-**Branch:** `feat/mds-install-flow` · **`main`:** untouched — all work is on the feature branch.
+**Branch:** `main` is canonical. Phases 0–7 shipped as **v1.0.0** (merged via PR #1,
+merge commit `bb9452f`; previous version archived as `v0.1.0`).
 
 ## How to resume
 
-1. Clone `git@github.com:DevNotes-it/mds-harness.git` and check out `feat/mds-install-flow`.
+1. Clone `git@github.com:DevNotes-it/mds-harness.git` and check out `main`.
 2. Read this file, then `.memory/implementation-plan.md` (living checklist) and
    `.memory/main-features-requirements.md` (requirements + decisions + open questions).
 3. Apply the content rule at the bottom before any commit/push.
 
-## What is done (on the branch)
+## What is done (shipped in v1.0.0)
 
 - Install flow + commands: `install.md`, steps (clone → retarget → ADEs → setup →
   verify), `/mds-update`, `/mds-sync`, `/mds-config`. Install is resumable +
@@ -39,13 +40,13 @@ It captures the current state and next steps. The living checklist stays in
 
 ## Next steps
 
-1. Phase 7 wrap-up: contribution command + template + docs (this pass), then the
-   merge gate.
-2. **Merge gate:** Phases 1–7 done AND an install dry-run passes. Then merge
-   `feat/mds-install-flow` → `main` and push.
-3. Phase 8 (metrics + cost tracking) is post-merge, NOT a merge-gate blocker.
+1. **Phase 8 (metrics + cost tracking)** — post-merge, not a gate blocker:
+   per-call LLM metadata → `metrics.json` + `metrics.md` per task dir; Python
+   tool aggregates cost + per-agent breakdown. Design first (`.memory/` plan).
+2. Optional housekeeping: the merged `feat/mds-install-flow` branch can be
+   deleted (local + remote) once no longer needed.
 
-Full ordered checklist + merge gate: `.memory/implementation-plan.md`.
+Full ordered checklist: `.memory/implementation-plan.md`.
 
 ## Key context
 
