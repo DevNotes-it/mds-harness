@@ -108,18 +108,15 @@ Resolve Q7. ✅ Resolved (2026-12-14): **`config.yaml` per-repo `docs` block** (
 
 Resolve Q3. ✅ Resolved (2026-12-14): precedence = **repo-specific > project customization > harness default** (most specific wins; layers disjoint at file level). Build order confirmed 1→5 step by step. **Addition:** the update tool must store current + previous version in config (`harness.version` / `harness.previous_version` / `harness.updated`).
 
-- [~] **Step 1 — manifest + customization layout (built 2026-12-14):** `update-manifest.yaml` (managed_paths / excluded_paths, disjoint; **`sdlc/` added to excluded — planning artifacts never overwritten**); `customizations/` + `customizations/selfimprovements/` + `repos-data/` with READMEs (precedence recorded); **`self-improvement` skill** (`.agents/skills/self-improvement/SKILL.md`) = the flow's source of truth (staging README is a thin pointer); `.gitignore` (`.versions/` + `.backup/`); architecture note `docs/design/architecture/customization-and-update.md`. Next: step 2 (update tool).
-- [ ] (Foundational) Rebuild `/mds-update` on the manifest model (§10): add `update-manifest.yaml` (managed_paths / excluded_paths), stage the release in `.versions/`, back up + replace managed paths, then re-run setup. Never a raw `checkout` of the tag.
-- [ ] Build the update tool (§10 Tooling): deterministic `plan` + `apply` (validate manifest, stage, backup, replace, bump version, verify) so the agent does not burn tokens on mechanics. Language: Python (ADR `docs/design/adr/0001-python-for-tools.md`).
-- [ ] `repos-data/` area (audit data + repo-specific templates).
-- [ ] Project-wide customization dir (templates, agents, skills).
-- [ ] Self-improvement flow (§9): `customizations/selfimprovements/` staging → promote to project customization / contribute upstream / discard; never edit harness files in place.
-- [ ] Copy-at-install into each ADE's read dir (avoid startup context overload).
-- [ ] Precedence: repo-specific vs project-wide vs harness default.
-- [ ] Wire `.agents/skills/` into install (default-setup + verify) — install links only `commands/` today. Copy skills into each ADE's read dir with the precedence above. Triggered by the changelog skill at `.agents/skills/changelog-format/`.
-- [ ] Installation report: which originals were overwritten.
-- [ ] Update conflict handling: report customizations overlapping files the new release changed (keep / retire / rework; retire when upstream adopted the team's contribution).
-- [ ] `docs/customization.md` + `docs/templates.md`.
+- [x] **Step 1 — manifest + customization layout (built 2026-12-14, commit `459be30`…`d5db055`):** `update-manifest.yaml` (managed_paths / excluded_paths, disjoint; **`sdlc/` excluded — planning artifacts never overwritten**); `customizations/` + `customizations/selfimprovements/` + `repos-data/` with READMEs (precedence recorded); **`self-improvement` skill** = the flow's source of truth; `.gitignore` (`.versions/` + `.backup/`); architecture note `docs/design/architecture/customization-and-update.md`.
+- [x] **Step 2 — update tool + `/mds-update` rebuild (built 2026-12-14):** `.agents/tools/update/mds_update.py` (stdlib only, no build step) — `plan` (validate + dry-run report, `--json`) + `apply` (stage → backup → replace → bump `harness.version`/`previous_version`/`updated` → verify). Manifest validation (relative paths, no `..`, no overlap, managed exist); comment-preserving config edit; team data + remotes verified untouched. `/mds-update` command rebuilt on the tool — **no raw `checkout`**; agent keeps judgment (resolve target, approval, conflicts, commit + PR/MR). Dry-run + full apply + downgrade + edge cases (nonexistent tag, overlap, empty manifest, path validation) all tested against a mock repo. Next: step 3 (copy-at-install + hierarchy).
+- [x] `repos-data/` area (audit data + repo-specific templates) — step 1.
+- [x] Project-wide customization dir (templates, agents, skills) — step 1 (`customizations/`).
+- [x] Self-improvement flow (§9) — step 1 (`self-improvement` skill: staging → promote / contribute upstream / discard).
+- [x] Precedence: repo-specific > project customization > harness default — Q3 + step 1.
+- [ ] **Step 3 — copy-at-install + hierarchy:** copy the effective customization set (repo > project > harness) into each ADE's read dir to avoid startup context overload; installation report of which originals were overwritten. `.agents/skills/` is already linked into the workspace (Phase 4a); this step adds copying the customizations over the defaults.
+- [ ] **Step 4 — update conflict handling:** report customizations overlapping files the new release changed (keep / retire / rework; retire when upstream adopted the team's contribution).
+- [ ] **Step 5 — docs:** `docs/customization.md` + `docs/templates.md`.
 
 ## Phase 7 — Contribution tool
 
