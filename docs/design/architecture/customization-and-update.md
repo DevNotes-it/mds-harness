@@ -69,9 +69,16 @@ PR, like any other team change.
 Mechanics belong to a deterministic tool, judgment to the agent (avoid token
 burn):
 
-- **Tool** (`.agents/tools/update/`, Python — ADR 0001): `plan --version <v>`
-  (validate + dry-run report, `--json`) and `apply --version <v> --backup <dir>`
-  (stage → backup → replace → bump version → verify; structured report).
+- **Update tool** (`.agents/tools/update/`, Python — ADR 0001): `plan --version
+  <v>` (validate + dry-run report, `--json`), `conflicts --version <v>` (stage
+  the release and report which customizations overlap files it changed: masked
+  / adopted / orphaned / added_by_release / unchanged), and `apply --version <v>
+  --backup <dir>` (stage → backup → replace → bump version → verify; structured
+  report).
+- **Customize tool** (`.agents/tools/customize/`, Python): `mds_customize.py`
+  materializes the effective set (project customization > harness default) into
+  `.agents/` and wires the selected ADEs; `--verify` re-checks it. Repo-specific
+  customizations (`repos-data/<repo>/`) stay a per-repo read-time overlay.
 - **Agent**: read config + git state, get approval, handle conflicts/edge
   cases, commit + PR/MR, talk to the developer.
 
