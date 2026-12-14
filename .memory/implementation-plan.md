@@ -104,7 +104,7 @@ Resolve Q7. ✅ Resolved (2026-12-14): **`config.yaml` per-repo `docs` block** (
 
 - [x] Config schema: where each repo's docs live — ADR, PRD, PDR, architecture, architecture revisions. Brownfield-aware, per repo (no global assumption). Schema: `docs: {repository?, adr, prd, pdr, architecture, architecture_revisions}` — paths within the repo (or `repository` = another registered repo). Unset = unknown → Coordinator discovers on first use (scan → suggest → confirm → record). Wired: `config.example.yaml`, `docs/configuration.md`, flows gates note, coordinator "Documentation locations" section, `/mds-config` third option. Planning artifacts stay in `sdlc/` (different concern).
 
-## Phase 6 — Customization system
+## Phase 6 — Customization system ✅ COMPLETE
 
 Resolve Q3. ✅ Resolved (2026-12-14): precedence = **repo-specific > project customization > harness default** (most specific wins; layers disjoint at file level). Build order confirmed 1→5 step by step. **Addition:** the update tool must store current + previous version in config (`harness.version` / `harness.previous_version` / `harness.updated`).
 
@@ -116,7 +116,7 @@ Resolve Q3. ✅ Resolved (2026-12-14): precedence = **repo-specific > project cu
 - [x] Precedence: repo-specific > project customization > harness default — Q3 + step 1.
 - [x] **Step 3 — copy-at-install + hierarchy (built 2026-12-14, commits `ed8b23b`…`ce3a239`):** `.agents/tools/customize/mds_customize.py` (stdlib only) computes the **effective set** — project customization (`customizations/`) wins over harness default (`.mds-harness/.agents/`) at the same relative path — and **copies** it into the workspace `.agents/` (replaces the old link model). Wires each selected ADE to `.agents/` (claude/opencode → `../.agents/commands`; vscode/cursor per-command); links root `AGENTS.md` → `.agents/AGENTS.md`. **Scope decision:** repo-specific customizations (`repos-data/<repo>/`) stay a per-repo read-time overlay — a workspace holds many repos, so one global `.agents/` cannot encode per-repo differences. `--verify` mode re-checks materialization + links (setup + verify = one source of truth). Idempotent (reuses dirs it materialized), never deletes unmanaged files, refuses symlinked `.agents/`, reports overwrites + additions. `default-setup.md` + `verify.md` rebuilt on the tool; all docs moved off the link model. Tested: fresh/idempotent run, migration from symlinks, conflicts preserved (user file / regular file / symlinked `.agents`), verify failure modes (missing / wrong-target / content-drift). Next: step 4 (update conflict handling).
 - [x] **Step 4 — update conflict handling (built 2026-12-14, commits `c1c7f93`…`6bfe564`):** update tool `conflicts --version <v>` stages the release, maps each `customizations/` file to its `.agents/` managed path, and classifies it **masked / adopted / orphaned / added_by_release / unchanged / new_file** with keep-retire-rework guidance. Read-only (reuses existing staging); `--json`. `/mds-update` runs it between `plan` and `apply`. Tested against a mock repo covering every classification + post-apply re-check.
-- [ ] **Step 5 — docs:** `docs/customization.md` + `docs/templates.md`.
+- [x] **Step 5 — docs (built 2026-12-14, commit `72ae230`):** `docs/customization.md` (precedence, where customizations live, the materialized effective set, self-improvement, update conflict handling) + `docs/templates.md` (SDLC document / handover / GitHub ruleset templates); both indexed in `docs/README.md`. **Phase 6 complete.**
 
 ## Phase 7 — Contribution tool
 
