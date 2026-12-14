@@ -15,9 +15,10 @@ are disjoint, so there are no file-level conflicts.
 Stdlib only; runs from a git checkout with no build step.
 
 Usage:
-  python3 mds_update.py plan  --version <v> [--harness PATH] [--json]
-  python3 mds_update.py apply --version <v> --backup <dir>
-                              [--harness PATH] [--json] [--yes]
+  python3 mds_update.py plan      --version <v> [--harness PATH] [--json]
+  python3 mds_update.py conflicts --version <v> [--harness PATH] [--json]
+  python3 mds_update.py apply     --version <v> --backup <dir>
+                                  [--harness PATH] [--json]
 """
 
 import argparse
@@ -32,6 +33,8 @@ from datetime import date, datetime
 MANIFEST_NAME = "update-manifest.yaml"
 CONFIG_NAME = "config.yaml"
 VERSIONS_DIR = ".versions"
+CUSTOMIZATION_ROOT = "customizations"   # team data; mirrors .agents/ rel-paths
+AGENTS_REL = ".agents"                  # customizations override harness defaults here
 
 
 # --------------------------------------------------------------------------
@@ -308,6 +311,18 @@ def read_bytes(path):
         return handle.read()
 
 
+def walk_files(root):
+    """Map rel-path (forward slashes) -> abs-path for every file under root."""
+    out = {}
+    if not os.path.isdir(root):
+        return out
+    for r, _dirs, files in os.walk(root):
+        for f in files:
+            abs_p = os.path.join(r, f)
+            out[os.path.relpath(abs_p, root).replace(os.sep, "/")] = abs_p
+    return out
+
+
 def _dir_same(a, b):
     """True if two directories hold identical file contents (recursively)."""
     if not os.path.isdir(b):
@@ -445,6 +460,102 @@ def cmd_apply(args):
     return 0
 
 
+def cmd_conflicts(args):
+    """Report customizations that overlap files the target release changed.
+
+    Customizations live in excluded paths (preserved); defaults in managed
+    paths (replaced). The layers are disjoint at the file level, so an update
+    never corrupts a customization — but a customization can MASK a change the
+    release made to the same file. This check stages the release, maps each
+    customization to its managed path under .agents/, and classifies it so the
+    agent can present keep / retire / rework to the developer.
+    """
+    harness = args.harness
+    load_manifest(harness)  # validate the manifest even for a read-only check
+    config_path = os.path.join(harness, CONFIG_NAME)
+    if not os.path.isfile(config_path):
+        die(f"config not found: {config_path}")
+    url = source_repository(harness)
+    current = current_version(harness)
+    target = args.version
+
+    # stage the release; reuse an existing staging if one is already present
+    release = os.path.join(harness, VERSIONS_DIR, target)
+    if os.path.isdir(os.path.join(release, ".git")):
+        staged = release
+    else:
+        if not remote_has_tag(url, target):
+            die(f"tag {target!r} not found in source repository {url}")
+        staged = stage_release(harness, target, url)
+
+    cus_files = walk_files(os.path.join(harness, CUSTOMIZATION_ROOT))
+    items = []
+    for rel, cus_path in sorted(cus_files.items()):
+        managed_rel = f"{AGENTS_REL}/{rel}"   # customizations mirror .agents/
+        cur = os.path.join(harness, managed_rel)
+        tgt = os.path.join(staged, managed_rel)
+        cus_bytes = read_bytes(cus_path)
+        has_cur, has_tgt = os.path.isfile(cur), os.path.isfile(tgt)
+
+        if not has_cur and not has_tgt:
+            kind = "new_file"
+            note = ("customization adds a file the harness does not have; "
+                    "no action")
+        elif has_cur and not has_tgt:
+            kind = "orphaned"
+            note = ("the release removed this file; retire the customization "
+                    "or keep it as an override of a removed file")
+        elif not has_cur and has_tgt:
+            kind = "added_by_release"
+            note = ("the release added a file at this path; reconcile — your "
+                    "customization may now be redundant")
+        else:
+            cur_bytes, tgt_bytes = read_bytes(cur), read_bytes(tgt)
+            if cus_bytes == tgt_bytes:
+                kind = "adopted"
+                note = ("upstream now ships your change; retire the "
+                        "customization")
+            elif cur_bytes != tgt_bytes:
+                kind = "masked"
+                note = ("your customization overrides a file the release "
+                        "changed; keep / retire / rework")
+            else:
+                kind = "unchanged"
+                note = "the release did not change this file; no action needed"
+
+        items.append({
+            "customization": os.path.relpath(cus_path, harness),
+            "managed_path": managed_rel,
+            "kind": kind,
+            "note": note,
+        })
+
+    counts = {}
+    for it in items:
+        counts[it["kind"]] = counts.get(it["kind"], 0) + 1
+
+    report = {
+        "command": "conflicts",
+        "harness": os.path.abspath(harness),
+        "current_version": current,
+        "target_version": target,
+        "staged": os.path.relpath(staged, harness),
+        "customization_count": len(items),
+        "by_kind": counts,
+        "items": items,
+        "guidance": {
+            "keep": "keep the customization; it stays in effect over the new "
+                    "default",
+            "retire": "remove the customization (upstream adopted it or the "
+                      "file is gone)",
+            "rework": "reapply the customization's intent on top of the new "
+                      "default",
+        },
+    }
+    _emit(report, args.json)
+    return 0
+
+
 def _emit(report, as_json):
     if as_json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
@@ -472,6 +583,33 @@ def _render_markdown(report):
                   f"- `previous_version`: `{cw['previous_version']}`",
                   f"- `updated`: `{cw['updated']}`", "", "## Actions", ""]
         lines += [f"{i + 1}. {a}" for i, a in enumerate(report["actions"])]
+    elif report["command"] == "conflicts":
+        lines += [
+            f"- Version: `{report['current_version'] or '(none)'}` → "
+            f"`{report['target_version']}`",
+            f"- Staged: `{report['staged']}`",
+            f"- Customizations checked: {report['customization_count']}",
+        ]
+        if report["by_kind"]:
+            lines += ["", "## By kind", ""]
+            lines += [f"- {k}: {v}" for k, v in
+                      sorted(report["by_kind"].items())]
+        actionable = [it for it in report["items"]
+                      if it["kind"] in ("masked", "orphaned",
+                                        "added_by_release", "adopted")]
+        if actionable:
+            lines += ["", "## Needs a decision", ""]
+            for it in actionable:
+                lines.append(f"- `{it['customization']}` → "
+                             f"`{it['managed_path']}` "
+                             f"**{it['kind']}**: {it['note']}")
+        if report["items"]:
+            lines += ["", "## All customizations", ""]
+            for it in report["items"]:
+                lines.append(f"- `{it['customization']}`: {it['kind']}")
+        lines += ["", "## Guidance", ""]
+        for k, v in report["guidance"].items():
+            lines.append(f"- **{k}**: {v}")
     else:
         lines += [
             f"- From `{report['from_version'] or '(none)'}` to "
@@ -526,10 +664,18 @@ def main():
                          help="backup directory for managed paths")
     p_apply.add_argument("--json", action="store_true")
 
+    p_conf = sub.add_parser(
+        "conflicts",
+        help="report customizations overlapping files the release changed")
+    p_conf.add_argument("--version", required=True, help="target release tag")
+    p_conf.add_argument("--json", action="store_true")
+
     args = parser.parse_args()
     args.harness = detect_harness(args.harness)
     if args.cmd == "plan":
         return cmd_plan(args)
+    if args.cmd == "conflicts":
+        return cmd_conflicts(args)
     return cmd_apply(args)
 
 

@@ -23,20 +23,30 @@ release (the newest tag on `harness.source_repository`).
    --harness .mds-harness plan --version <target>`. Show the developer the
    report: current → target, the managed paths that will be replaced, the team
    data preserved, and the `harness.version` / `previous_version` / `updated`
-   the config will get. Ask for approval.
-4. **Apply.** On approval, run `python3 .mds-harness/.agents/tools/update/
+   the config will get.
+4. **Conflict check.** Run `python3 .mds-harness/.agents/tools/update/
+   mds_update.py --harness .mds-harness conflicts --version <target>`. It
+   reports which customizations overlap files the new release changed:
+   `masked` (your customization overrides a file the release changed),
+   `adopted` (upstream now ships your change — retire it), `orphaned` (the
+   release removed the file), `added_by_release` (the release added a file at
+   your customization's path). Customizations are preserved either way; present
+   the keep / retire / rework choices for the flagged ones and let the developer
+   decide. Then ask for approval to apply.
+5. **Apply.** On approval, run `python3 .mds-harness/.agents/tools/update/
    mds_update.py --harness .mds-harness apply --version <target> --backup
    .mds-harness/.backup/<target>`. The tool stages the release into
    `.versions/<target>`, backs up the managed paths, replaces them from the
    release, bumps the version in `config.yaml`, and verifies. Read the report:
    if any verify fails, stop, show the report, and point to the backup for
    recovery — do not continue.
-5. Re-run the install steps from `.mds-harness/install/steps.yaml` to reconcile
-   links and verify. The run is idempotent: correct links are kept, conflicts
-   are reported, nothing is overwritten.
-6. Commit the change on a branch (`chore(mds-harness): update to <target>`),
+6. Re-run the install steps from `.mds-harness/install/steps.yaml` to
+   re-materialize the effective set (default-setup) and verify. The run is
+   idempotent: the materialized set is refreshed, conflicts are reported,
+   nothing unmanaged is overwritten.
+7. Commit the change on a branch (`chore(mds-harness): update to <target>`),
    open a PR/MR to the team repository's `main`, and ask the developer to merge.
    After merge confirmation, fast-forward `main`. Never push to the upstream
    source repository.
-7. Report the version before → after, the backup location, the links
-   reconciled, the verify result, and the PR/MR.
+8. Report the version before → after, the conflict-check outcome, the backup
+   location, the effective-set refresh, the verify result, and the PR/MR.
