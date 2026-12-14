@@ -6,9 +6,9 @@ After installation, the project root looks like this:
 <project-root>/
   .mds-harness/                 # the MDS Harness release (origin = team repo, on main)
   .mds-user-config.yaml         # local ADE selection + developer identity (never committed)
-  AGENTS.md                     # link to .mds-harness/.agents/AGENTS.md
-  .agents/                      # real directory with links into .mds-harness/.agents
-  .claude/ .github/ .opencode/ .cursor/   # ADE-specific links, only for selected ADEs
+  AGENTS.md                     # link to .agents/AGENTS.md
+  .agents/                      # real dir: the materialized effective set (copies)
+  .claude/ .github/ .opencode/ .cursor/   # ADE wiring to .agents/, only for selected ADEs
   <group folders>/              # optional subfolders that group repositories
     <repository>/               # a repository, at its `directory` path (e.g. backend/api)
 ```
@@ -19,23 +19,33 @@ Repositories are not required to sit flat at the root. Each one lives at the
 root clean when a workspace holds many repositories or serves several projects
 from one team harness repo.
 
-## The links
+## The effective set
 
-`.agents/` is a real directory whose entries are links into
-`.mds-harness/.agents/`. Do not replace a link with a real file or change a
-target by hand — rerun the install, `/mds-sync`, or `/mds-update` to reconcile.
+`.agents/` is a real directory holding the **materialized effective set**: real
+copies of the harness `commands/`, `agents/`, `skills/`, and `AGENTS.md`, with
+the project's customizations (`customizations/`) overriding the harness defaults
+at the same relative path. The copy model is what makes customizations take
+effect — the ADEs read `.agents/`, never the raw harness.
 
-| Link | Target | Created for |
+Do not edit the copies in place; they are overwritten on the next
+materialization. To customize, put a file under `customizations/` (project-wide,
+same relative path as the default it replaces) or `repos-data/<repo>/`
+(per-repo, applied when working inside that repository), then rerun the
+install's default-setup step (or `/mds-update`) to re-materialize.
+
+The tool reports which harness originals a customization overwrote and which
+files it added.
+
+| Path | Created for | Points at |
 |---|---|---|
-| `AGENTS.md` | `.mds-harness/.agents/AGENTS.md` | always |
-| `.agents/AGENTS.md` | `../.mds-harness/.agents/AGENTS.md` | always |
-| `.agents/commands` | `../.mds-harness/.agents/commands` | always |
-| `.claude/commands` | `../.mds-harness/.agents/commands` | `claude-code` |
-| `.opencode/commands` | `../.mds-harness/.agents/commands` | `opencode` |
-| `.github/prompts/<name>.prompt.md` | `../../.mds-harness/.agents/commands/<name>.md` | `vscode` |
-| `.cursor/skills/<name>/SKILL.md` | `../../../.mds-harness/.agents/commands/<name>.md` | `cursor` |
+| `AGENTS.md` | always | `.agents/AGENTS.md` |
+| `.agents/` | always | the effective set (real files) |
+| `.claude/commands` | `claude-code` | `../.agents/commands` |
+| `.opencode/commands` | `opencode` | `../.agents/commands` |
+| `.github/prompts/<name>.prompt.md` | `vscode` | `../../.agents/commands/<name>.md` |
+| `.cursor/skills/<name>/SKILL.md` | `cursor` | `../../../.agents/commands/<name>.md` |
 
-`copilot-cli` and `omp` read `AGENTS.md` and `.agents/` directly; no links.
+`copilot-cli` and `omp` read `AGENTS.md` and `.agents/` directly; no wiring.
 
 ## Where things live
 

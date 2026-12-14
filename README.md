@@ -1,13 +1,13 @@
 # MDS Harness
 
-MDS Harness is a versioned, installable toolkit that sets up AI-agent working environments for projects: it installs a pinned release into a project, links project instructions and commands into the agent development environments (ADEs) you use, and keeps the setup consistent across runs. It is part of the MDS family (MDSCloud, MDSLab, MDS Harness) by DevNotes.
+MDS Harness is a versioned, installable toolkit that sets up AI-agent working environments for projects: it installs a pinned release into a project, materializes the project's instructions and commands into the agent development environments (ADEs) you use, and keeps the setup consistent across runs. It is part of the MDS family (MDSCloud, MDSLab, MDS Harness) by DevNotes.
 
 ## What it does
 
 - **Installs a pinned release** into `.mds-harness/` in your project root, so the project always runs a known version of the toolkit. During install, `origin` is retargeted to your team's own harness repository (the canonical upstream source and installed version are recorded in `config.yaml`), and the team's `main` branch is created from the pinned release.
-- **Links shared resources**: `AGENTS.md` (project instructions) and `.agents/commands` are linked into the project so every ADE reads the same instructions and commands (`/mds-update`, `/mds-config`).
-- **Configures your ADEs**: during installation you choose which tools to set up — `opencode`, `claude-code`, `copilot-cli`, `vscode`, `cursor`, `omp` — and the installer creates exactly the links each tool needs.
-- **Verifies the result**: a built-in check block confirms every link is correct, and reports conflicts instead of overwriting anything.
+- **Materializes shared resources**: the project's instructions (`AGENTS.md`) and commands are copied into the project as an **effective set** — the harness defaults with the team's customizations overlaid — so every ADE reads the same instructions and commands (`/mds-update`, `/mds-config`).
+- **Configures your ADEs**: during installation you choose which tools to set up — `opencode`, `claude-code`, `copilot-cli`, `vscode`, `cursor`, `omp` — and the installer wires exactly the directories each tool reads.
+- **Verifies the result**: a built-in check confirms the effective set and every ADE link is correct, and reports conflicts instead of overwriting anything.
 - **Manages a multi-repo workspace**: `.mds-harness/config.yaml` registers the project's repositories so agents resolve names to folders consistently.
 
 ## Install
@@ -23,12 +23,12 @@ The agent walks through the steps in [install/steps.yaml](install/steps.yaml):
 1. Clone the pinned release into `.mds-harness`
 2. Retarget `origin` to your team's harness repository and record the source + version in `config.yaml`
 3. Choose the ADEs to configure and record your identity (saved locally in `.mds-user-config.yaml`)
-4. Create shared and ADE-specific links
-5. Verify every link
+4. Materialize the effective set (harness defaults + your customizations) into `.agents/` and wire the selected ADEs
+5. Verify the effective set and every ADE link
 6. Set up the workspace: clone configured repositories to their `directory` paths, register repositories found on disk, and guide the first projects
 7. Summarize and tell you to reload your ADEs
 
-To re-run or repair, attach `.mds-harness/install.md` the same way. Reruns are safe: correct links are kept, conflicts are reported, nothing is overwritten.
+To re-run or repair, attach `.mds-harness/install.md` the same way. Reruns are safe: the effective set is refreshed, conflicts are reported, nothing unmanaged is overwritten.
 
 ## Commands
 
@@ -47,8 +47,8 @@ After installation these slash commands are available (prefix `mds-`):
 <project-root>/
   .mds-harness/                     # MDS Harness checkout (origin = your team repo, on main)
   .mds-user-config.yaml     # local ADE selection + developer identity (never committed)
-  AGENTS.md                 # link to .mds-harness/.agents/AGENTS.md
-  .agents/                  # real directory with links into .mds-harness/.agents
+  AGENTS.md                 # link to .agents/AGENTS.md
+  .agents/                  # real dir: the materialized effective set (copies)
   <group folders>/          # optional subfolders that group repositories
     <repository>/           # at its `directory` path in .mds-harness/config.yaml
 ```
@@ -60,8 +60,10 @@ After installation these slash commands are available (prefix `mds-`):
 | [install.md](install.md) | Bootstrap entry point: attach as context, then "install mds harness" |
 | [install/steps.yaml](install/steps.yaml) | The installation steps, in order |
 | [install/steps/](install/steps/) | One file per step: rules, questions, and the setup/verify blocks |
-| [.agents/AGENTS.md](.agents/AGENTS.md) | Project instructions linked into installed projects |
+| [.agents/AGENTS.md](.agents/AGENTS.md) | Project instructions materialized into installed projects |
 | [.agents/commands/](.agents/commands/) | Slash commands installed into projects (`/mds-update`, `/mds-sync`, `/mds-config`) |
+| [.agents/tools/](.agents/tools/) | Deterministic Python tools: `update/`, `customize/`, `changelog/` |
+| [customizations/](customizations/README.md) | Project-wide customizations that override harness defaults |
 | [config.example.yaml](config.example.yaml) | Template for the team's `.mds-harness/config.yaml` |
 | [docs/](docs/README.md) | User documentation: installation, commands, configuration, workspace layout |
 

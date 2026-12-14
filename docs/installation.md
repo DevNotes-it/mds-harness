@@ -12,7 +12,7 @@ An agent installs MDS Harness into a project. You bootstrap it from
 
 To re-run or repair an existing install, attach `.mds-harness/install.md` the
 same way. Re-runs are idempotent: the installer detects the install state,
-resumes from the first incomplete point, keeps correct links, and reports
+resumes from the first incomplete point, refreshes the effective set, and reports
 conflicts without overwriting.
 
 ## Install modes
@@ -22,8 +22,8 @@ The installer detects where the installation stands first:
 | Situation | Detected by | What runs |
 |---|---|---|
 | **First install** | no team config yet — `config.yaml` missing, or `origin` still points to the upstream source | `.mds-harness` holds a clone of the original MDS Harness repo; the install **changes `origin` to the team repo**, creates the config, then `workspace-setup` registers the repos on disk and guides the first projects |
-| **Configured workspace** | `config.yaml` exists + is populated + `origin` is the team repo (a new developer who cloned the already-configured team harness repo, or a re-run) | skips clone + retarget; sets up links; `workspace-setup` clones the configured repositories to their `directory` paths — projects are not re-guided |
-| **Partial / resumed** | mixed state (config created but not retargeted, links half-made) | reports what is done and missing, runs the steps in order; settled answers are reused |
+| **Configured workspace** | `config.yaml` exists + is populated + `origin` is the team repo (a new developer who cloned the already-configured team harness repo, or a re-run) | skips clone + retarget; materializes the effective set; `workspace-setup` clones the configured repositories to their `directory` paths — projects are not re-guided |
+| **Partial / resumed** | mixed state (config created but not retargeted, setup half-done) | reports what is done and missing, runs the steps in order; settled answers are reused |
 
 ## Steps
 
@@ -37,8 +37,8 @@ The agent runs these in order (from `install/steps.yaml`):
 | project-layout | Explains the layout the install produces (no writes). |
 | choose-ades | Asks which ADEs to configure; saves the choice to `.mds-user-config.yaml`. |
 | capture-identity | Records the developer identity (name + git email; detected from git, confirmed or corrected) in `.mds-user-config.yaml`. Optional — never blocks the install. |
-| default-setup | Creates the shared and ADE-specific links. |
-| verify | Checks every link; reports problems, changes nothing. |
+| default-setup | Materializes the effective set (harness defaults + customizations) into `.agents/` and wires the selected ADEs. |
+| verify | Checks the effective set and every ADE link; reports problems, changes nothing. |
 | workspace-setup | Materializes the workspace: clones configured repositories to their `directory` paths; on a first install, registers repos found on disk and guides the first projects. |
 | complete-installation | Summarizes; tells you to reload your ADEs. |
 
