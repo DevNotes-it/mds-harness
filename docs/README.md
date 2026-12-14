@@ -6,7 +6,7 @@ understand the workspace it creates.
 | Page | What it covers |
 |---|---|
 | [installation.md](installation.md) | Bootstrap, the install steps, and the retarget model. |
-| [commands.md](commands.md) | `/mds-update`, `/mds-sync`, `/mds-config`, `/mds-changelog`, projects (`/mds-project-create`, `/mds-project-edit`), and the work lifecycle (`/mds-start-work`, `/mds-resume-work`, `/mds-close-work`). |
+| [commands.md](commands.md) | `/mds-update`, `/mds-sync`, `/mds-config`, `/mds-changelog`, `/mds-contribute`, projects (`/mds-project-create`, `/mds-project-edit`), and the work lifecycle (`/mds-start-work`, `/mds-resume-work`, `/mds-close-work`). |
 | [configuration.md](configuration.md) | `config.yaml` and `.mds-user-config.yaml`. |
 | [workspace-layout.md](workspace-layout.md) | The project-root layout and the effective set install materializes. |
 | [customization.md](customization.md) | Overriding harness defaults: precedence, where customizations live, self-improvement, and update conflict handling. |

@@ -15,24 +15,35 @@ It captures the current state and next steps. The living checklist stays in
 
 ## What is done (on the branch)
 
-- Install flow + commands: `install.md`, steps (clone → retarget → ADEs → setup → verify),
-  `/mds-update`, `/mds-sync`, `/mds-config`. Built; validation is the Phase 3 dry-run.
-- Multi-project config: `projects` + repo→projects mapping; one team harness repo serves
-  many projects (a repo can belong to several).
+- Install flow + commands: `install.md`, steps (clone → retarget → ADEs → setup →
+  verify), `/mds-update`, `/mds-sync`, `/mds-config`. Install is resumable +
+  mode-aware (first / configured / resumed); dry-run verified.
+- Project management: `/mds-project-create`, `/mds-project-edit`; identity capture
+  (`.mds-user-config.yaml` `developer`); task `owner` = name + surname.
+- Per-repo doc definitions: `config.yaml` per-repo `docs` block; Coordinator
+  discovers an unset location on first use (scan → suggest → confirm → record).
+- SDLC: flows in `docs/flows/` + `sdlc-flows` skill; 9 role agents; memory
+  contract; `/mds-start-work` / `/mds-resume-work` / `/mds-close-work`.
+- Multi-project config: `projects` + repo→projects mapping; one team harness repo
+  serves many projects (a repo can belong to several).
 - Changelog: `/mds-changelog` command + Python tool + `changelog-format` skill.
+- Customization system (Phase 6): `update-manifest.yaml` + `customizations/` +
+  `repos-data/`; `self-improvement` skill; update tool (`plan` / `conflicts` /
+  `apply`); `mds_customize.py` materializes the effective set (copy-at-install,
+  replaces the link model); `docs/customization.md` + `docs/templates.md`.
+- Contribution tool (Phase 7): `/mds-contribute` command (fork-based PR/MR to
+  `harness.source_repository`) + `templates/contribution.md`.
 - Commit convention: Conventional Commits rule shipped in `AGENTS.md`.
 - `docs/design/`: structure + ADR 0001 (Python for tools) + core PRD.
 - GitHub ruleset template (`templates/github-rulesets/`).
 
 ## Next steps
 
-1. **Phase 1 — SDLC templates** (approved, unblocked): PRD, PDR, ADR, task definition
-   (with `id`/`status`/`owner`/`branch` metadata), implementation plan, meeting notes,
-   user stories → `templates/documents/`.
-2. Phase 2 — user docs (`docs/`).
-3. Phase 3 — install dry-run (can be pulled forward).
-4. Phases 4–7 — gates/flows/fast track, per-repo doc definitions, customization + update
-   tool + skills wiring, contribution tool.
+1. Phase 7 wrap-up: contribution command + template + docs (this pass), then the
+   merge gate.
+2. **Merge gate:** Phases 1–7 done AND an install dry-run passes. Then merge
+   `feat/mds-install-flow` → `main` and push.
+3. Phase 8 (metrics + cost tracking) is post-merge, NOT a merge-gate blocker.
 
 Full ordered checklist + merge gate: `.memory/implementation-plan.md`.
 
@@ -49,12 +60,11 @@ Full ordered checklist + merge gate: `.memory/implementation-plan.md`.
 
 ## Open questions
 
-- **Task-artifact location** — project repos on task branches vs a dedicated area vs
-  team-harness branches. Blocks `/mds-my-current-tasks` (§14 in requirements).
-- Q1 `/mds-scan` placement · Q2 worktree naming · Q5 PR/MR auth · Q7 per-repo doc
-  locations · Q8 contribution command name.
-
-Full list: `.memory/main-features-requirements.md` → Open questions.
+None blocking. All numbered questions (Q1–Q16) are resolved — see
+`.memory/main-features-requirements.md` → Open questions. Task-artifact location
+resolved (2026-12-13): planning artifacts live in the team harness repo under
+`sdlc/<project-id>/…`; code never goes there. Q8 resolved (2026-12-14):
+`/mds-contribute`.
 
 ## Where things live
 

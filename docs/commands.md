@@ -81,6 +81,25 @@ Generate a changelog from Conventional Commits.
 - Formats the result with the `changelog-format` skill, then offers to write and
   commit `CHANGELOG.md` — never pushes without approval.
 
+## `/mds-contribute`
+
+Contribute an improvement to the MDS Harness upstream
+(`harness.source_repository`) through a fork + PR/MR, using your own `gh` /
+`glab` login.
+
+- **Argument:** optional. With none, contribute a staged self-improvement from
+  `customizations/selfimprovements/`; with a path or description, contribute
+  that change.
+- Confirms the platform from the `source_repository` URL host (never guessed)
+  and checks `gh` / `glab` login before forking.
+- Forks and clones into a scratch directory outside the project root; applies
+  the change on a `contribute/<name>` branch and commits with Conventional
+  Commits.
+- Opens the PR/MR against the upstream with the contribution template
+  (`templates/contribution.md`). Never pushes to the team repo or the upstream
+  directly; never modifies the installed `.mds-harness/`.
+- Serves the self-improvement "contribute upstream" path.
+
 ## Work lifecycle
 
 The Coordinator drives three commands that move a ticket through the SDLC

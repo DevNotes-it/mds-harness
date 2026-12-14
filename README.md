@@ -39,6 +39,7 @@ After installation these slash commands are available (prefix `mds-`):
 - **`/mds-config`** — change settings: the local ADE selection (`.mds-user-config.yaml`) or the team repository list (`.mds-harness/config.yaml`), then re-run setup and verify.
 - **`/mds-project-create`** / **`/mds-project-edit`** — create a project and assign repositories, or edit an existing project (name, description, docs location, membership).
 - **`/mds-changelog [repo]`** — generate a changelog from Conventional Commits for a repository: run the deterministic tool, format it with the changelog-format skill, then offer to save and commit it.
+- **`/mds-contribute`** — contribute an improvement to the MDS Harness upstream via a fork-based PR/MR (your own `gh` / `glab` login); serves the self-improvement "contribute upstream" path.
 - **`/mds-start-work`** / **`/mds-resume-work`** / **`/mds-close-work`** — move a ticket through the SDLC: start (worktree + artifacts + draft PR/MR), resume (task state + next step), close (verify pushed, clean up, flip status).
 
 ## Layout after installation
