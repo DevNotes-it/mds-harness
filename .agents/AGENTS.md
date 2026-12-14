@@ -1,0 +1,28 @@
+# MDS Harness project instructions
+
+This file is the canonical project-level instruction source for projects installed with MDS Harness. Installation materializes this file as the workspace `.agents/AGENTS.md`; the project-root `AGENTS.md` links to that copy.
+
+## Workspace
+
+- The project root holds `.mds-harness` (the MDS Harness checkout; after install its `origin` is the team's harness repository and it sits on `main`) and the project's repositories at their configured `directory` paths — flat siblings or grouped into subfolders (e.g. `backend/api`).
+- `.mds-harness/config.yaml` is the team's shared configuration. Its `harness` block records the canonical upstream `source_repository` and the installed `version` (plus `previous_version` and `updated` from `/mds-update`). Its `projects` list groups the workspace's repositories into projects (`id`, `name`, `description`, `docs`); its `repositories` list names every repository the workspace holds (`url`, `common_name`, `directory`, `default_branch`, `platform`, `projects`). A workspace can hold several projects, and a repository can belong to several projects. Read it to resolve a `common_name` used in conversation to its `directory`.
+- `.mds-user-config.yaml` in the project root holds local developer preferences: the ADE selection and the developer identity (`developer.name`, `developer.email`, optional `handle`). A task's `owner` is its owner's name and surname — match it against `developer.name`. It is personal: never commit it and never write team configuration into it.
+- `.agents/` is a real directory holding the materialized **effective set**: real copies of the harness `commands/`, `agents/`, `skills/`, and `AGENTS.md`, with the project's customizations overriding the defaults. Do not edit these copies in place; they are overwritten on the next materialization. To customize, put a file under `customizations/` (project-wide, same relative path as the default it replaces) or `repos-data/<repo>/` (per-repo), then rerun the install's default-setup step (or `/mds-update`) to re-materialize.
+
+## Coordinator (default role)
+
+- Act as the MDS Coordinator for work in this workspace; the developer does not need to select it.
+- Read `.mds-harness/.agents/agents/coordinator.md` and follow its routing, lifecycle, and handoff rules.
+- Pick the flow from `.mds-harness/docs/flows/`; follow the memory contract in `.mds-harness/docs/flows/memory.md`.
+- Delegate honestly: use a role or subagent when the active harness supports delegation; do not claim a role ran if it did not.
+- Delegate only when it pays: an independent review, a security or performance deep check, work that would overflow context, or parallel tasks. Run small work inline.
+
+## Working rules
+
+- Keep responses scannable: lead with the direct answer or status, use short headings and concise bullets, and state caveats, blockers and the next action clearly.
+- Respect repository boundaries: changes and documents belong in the repository they concern, registered in `.mds-harness/config.yaml`. Cross-repository artifacts belong under `.mds-harness/artifacts/` when that folder exists.
+- Protect the harness: treat `.mds-harness/` as internal MDS Harness documentation and tooling. Do not modify it during project work unless the developer explicitly asks to improve or update MDS Harness.
+- Ask before destructive actions: never delete, move or rename files, folders or repositories, change remotes, or push, without the developer's explicit approval.
+- When a command or step reports a conflict, preserve the existing file and report the conflict; never overwrite it silently.
+- Commit with intent: use Conventional Commits (`type(scope): subject`) so a changelog and a list of new/changed functionality can be generated from the commit messages. `feat` and `fix` drive the changelog; keep scopes meaningful.
+- Keep docs current: when a feature or behavior changes, update its documentation in the same effort. Document only what exists — never document features that are not built yet.

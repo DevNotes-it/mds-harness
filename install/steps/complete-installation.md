@@ -1,0 +1,10 @@
+# Complete installation
+
+After setup and verify pass, finish the installation:
+
+1. **Summarize.** Print what was done: the install situation detected (first install / configured workspace / resumed), the release tag cloned into `.mds-harness` (or reused), the ADE selection and developer identity saved (or reused), the effective set materialized and ADEs wired (counts from the setup step), the verify result, the workspace-setup result (repositories cloned, already present, or registered; projects created or reused), and every conflict or failure that was reported and left for the developer.
+2. **Config and repositories.** On a first install, `.mds-harness/config.yaml` was created by the [Retarget the team repository](retarget-repository.md) step with the `harness` source/version block, and [Workspace setup](workspace-setup.md) registered and cloned the repositories. On a configured workspace, the existing config is the source of truth and its repositories were materialized from it. Tell the developer that `/mds-sync` keeps the config and the disk in sync, and `/mds-project-create` / `/mds-project-edit` manage projects.
+3. **Reload the ADEs.** Ask the developer to reload or restart each selected ADE, or start a fresh session, so it loads the new project instructions and the materialized effective set. For VS Code, use **Developer: Reload Window**. Do not assume an already-open session loaded the new files.
+4. **Next steps.** Mention that the installation can be rerun or repaired by attaching `.mds-harness/install.md`: it detects the install state and resumes from the first incomplete point (the effective set is refreshed, conflicts are reported, settled answers are reused). `/mds-sync` keeps repositories on their default branches and reconciles the structure, `/mds-update` moves the project to a newer harness version, and `/mds-config` changes the ADE selection or the repository list.
+
+Print the final line `mds-install: complete` when everything passed, or `mds-install: complete with warnings` when conflicts or failures remain.

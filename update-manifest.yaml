@@ -1,0 +1,35 @@
+# MDS Harness update manifest — the overwrite allowlist for /mds-update.
+#
+# The update replaces ONLY the paths listed under managed_paths with the
+# staged release. Everything else is preserved. excluded_paths is an explicit
+# "never touch" list for clarity and validation; any path not listed under
+# managed_paths is preserved by default.
+#
+# Rules (validated by .agents/tools/update/):
+#   - paths are relative to this file, no "..", no symlink escape
+#   - managed_paths and excluded_paths must be disjoint
+#   - every managed_path must exist in the release
+#
+# Team data (config.yaml, customizations/, repos-data/) lives in the team
+# harness repo and is never replaced by an update.
+
+managed_paths:
+  - .agents/                       # agent definitions, commands, skills, tools
+  - install/                       # installation steps
+  - docs/                          # user documentation (incl. docs/design/, unlinked)
+  - templates/                     # SDLC document templates
+  - README.md
+  - config.example.yaml            # the template; config.yaml (team) is excluded
+  - LICENSE
+  - install.md
+  - update-manifest.yaml           # each release ships its own manifest
+  - .gitignore
+
+excluded_paths:
+  - config.yaml                    # team configuration (committed to the team repo)
+  - sdlc/                          # planning artifacts (task defs, plans, summaries)
+  - customizations/                # project-wide customizations (team data)
+  - repos-data/                    # per-repo data + audit data (team data)
+  - .versions/                     # update staging (runtime, never committed)
+  - .backup/                       # update backup (runtime, never committed)
+  - .memory/                       # working memory (preserved, not release content)

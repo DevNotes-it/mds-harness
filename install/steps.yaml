@@ -1,0 +1,31 @@
+steps:
+  - id: main-session
+    title: Main session
+    file: steps/main-session.md
+  - id: clone-release
+    title: Clone the pinned MDS Harness release
+    file: steps/clone-release.md
+  - id: retarget-repository
+    title: Retarget the team repository during installation
+    file: steps/retarget-repository.md
+  - id: project-layout
+    title: Project layout
+    file: steps/project-layout.md
+  - id: choose-ades
+    title: Choose ADEs
+    file: steps/choose-ades.md
+  - id: capture-identity
+    title: Capture developer identity
+    file: steps/capture-identity.md
+  - id: default-setup
+    title: Default setup
+    file: steps/default-setup.md
+  - id: verify
+    title: Verify
+    file: steps/verify.md
+  - id: workspace-setup
+    title: Workspace setup
+    file: steps/workspace-setup.md
+  - id: complete-installation
+    title: Complete installation
+    file: steps/complete-installation.md

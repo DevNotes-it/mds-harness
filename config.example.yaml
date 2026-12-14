@@ -1,0 +1,47 @@
+# MDS Harness project configuration.
+# Copy to .mds-harness/config.yaml and fill in the workspace's projects and repositories.
+# One workspace holds several projects; one team harness repo can serve all of them.
+harness:
+  # Canonical upstream source repository for MDS Harness releases.
+  # It does not change .mds-harness's git origin (which points to the team's
+  # harness repository after install).
+  source_repository: git@github.com:DevNotes-it/mds-harness.git
+  # Exact release installed in .mds-harness (install tag or the last /mds-update).
+  version: <release-tag>
+  # Version before the last /mds-update (empty until the first update).
+  previous_version:
+  # Date (YYYY-MM-DD) of the last install or /mds-update.
+  updated: <YYYY-MM-DD>
+
+# Projects in this workspace. A project is a logical group of repositories.
+# A project can hold many repositories; one repository can belong to several projects.
+projects: []
+  # - id: backend                     # stable id referenced by repositories
+  #   name: Backend API
+  #   description: Core API services and shared libraries.
+  #   docs:                           # where this project's documentation lives
+  #     repository: api-docs          # common_name of a repository listed below
+  #     path: docs/                   # path within that repository
+
+# Every repository in the workspace. `directory` is a path relative to the
+# project root. It may include subfolders to group repositories (e.g.
+# backend/api), which keeps the root clean when a workspace holds many repos
+# or serves several projects from one team harness repo. A plain folder name
+# (directory: api) is just a path with no subfolder.
+repositories: []
+  # - url: git@github.com:Team/api.git
+  #   common_name: api
+  #   directory: backend/api          # path relative to the project root (subfolders allowed)
+  #   default_branch: main
+  #   platform: github                # github | gitlab (confirmed, not guessed)
+  #   projects: [backend]             # projects this repository belongs to
+  #   docs:                           # where this repo's docs live (optional; no global assumption)
+  #     repository: api-docs          # optional: common_name of a registered repo holding the docs
+  #     adr: docs/adr/                # ADRs — path within that repo (this repo's directory if repository is unset)
+  #     prd: docs/prd/                # PRDs
+  #     pdr: docs/pdr/                # PDRs
+  #     architecture: docs/architecture/
+  #     architecture_revisions: docs/architecture/revisions/
+  # A location left unset is unknown. On first use the Coordinator discovers it
+  # (scans the repo, suggests, confirms with the developer) and records the
+  # answer here — it never assumes a location. Brownfield repos differ per repo.
