@@ -3,7 +3,7 @@
 Living checklist. Ordered by dependency; check items off as they complete.
 Requirements + rationale: `main-features-requirements.md` (same folder).
 
-**Merge gate:** `feat/mds-install-flow` → `main` only after Phases 1–7 are done and the install dry-run passes.
+**Merge gate: PASSED (2026-12-14).** Phases 1–7 done + install dry-run passed → merged `feat/mds-install-flow` → `main` via PR #1 (merge commit `bb9452f`). Tagged **v1.0.0**; previous version archived as **v0.1.0** (old `main` `b32bee5`).
 
 Status legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
@@ -138,10 +138,10 @@ Hook that captures LLM response metadata per call → `metrics.json` + `metrics.
 - [ ] Decide granularity: per task dir (primary) + a cross-task rollup for per-agent analytics.
 - [ ] `docs/` page for it (after build).
 
-## Merge gate
+## Merge gate — DONE (2026-12-14)
 
 - [x] Phases 1–7 complete (templates, gates, flows + fast track, doc definitions, customization + self-improvement, contribution tool).
 - [x] Install dry-run passes (2026-12-14): full copy-model install against a mock workspace with the real harness content + a team customization — `default-setup` materializes the effective set + wires ADEs, `verify` passes, idempotent re-run, customizations override/add correctly.
 - [x] `docs/` up to date.
-- [ ] Then merge `feat/mds-install-flow` → `main` (needs explicit approval + push).
-- [ ] Phase 8 (metrics/cost) is post-merge — do not block the merge on it.
+- [x] Merged `feat/mds-install-flow` → `main`: PR #1 opened + merged (merge commit `bb9452f`, all 59 Conventional Commits preserved); previous version archived as tag `v0.1.0` (old `main` `b32bee5`); new version tagged `v1.0.0` (new `main`).
+- [x] Phase 8 (metrics/cost) is post-merge — do not block the merge on it. (Still open as future work.)
