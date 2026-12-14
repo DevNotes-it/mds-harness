@@ -1,3 +1,7 @@
 # Update staging + backup — runtime directories, never committed.
 .versions/
 .backup/
+
+# Python artifacts from running the tools.
+__pycache__/
+*.pyc
