@@ -100,9 +100,9 @@ Flow/type model (2026-12-13): flows = fast track · task · epic · spike/resear
 
 ## Phase 5 — Per-repo documentation definitions
 
-Resolve Q7.
+Resolve Q7. ✅ Resolved (2026-12-14): **`config.yaml` per-repo `docs` block** (home = team config, not repos-data — repos-data stays for audit data + repo-specific templates, Phase 6).
 
-- [ ] Config schema: where each repo's docs live — ADR, PRD, PDR, architecture, architecture revisions. Brownfield-aware, per repo (no global assumption).
+- [x] Config schema: where each repo's docs live — ADR, PRD, PDR, architecture, architecture revisions. Brownfield-aware, per repo (no global assumption). Schema: `docs: {repository?, adr, prd, pdr, architecture, architecture_revisions}` — paths within the repo (or `repository` = another registered repo). Unset = unknown → Coordinator discovers on first use (scan → suggest → confirm → record). Wired: `config.example.yaml`, `docs/configuration.md`, flows gates note, coordinator "Documentation locations" section, `/mds-config` third option. Planning artifacts stay in `sdlc/` (different concern).
 
 ## Phase 6 — Customization system
 

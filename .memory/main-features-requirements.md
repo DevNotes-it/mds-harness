@@ -269,7 +269,7 @@ repositories:
 4. ~~Document types~~ Resolved (2026-07-17): approved set = PRD, PDR, ADR, task definition, implementation plan + meeting notes + user stories. Work item / analysis / research / intake stay optional.
 5. ~~PR/MR tooling + auth model for the agent~~ Resolved (2026-12-13): `gh` (GitHub) / `glab` (GitLab) CLIs using the developer's existing login; harness stores no tokens; per-repo `platform` picks the CLI.
 6. ~~Convention for commits and PR/MR titles~~ Resolved (2026-07-17): Conventional Commits — see §12.
-7. Where per-repo documentation locations live (§4) — config.yaml schema addition?
+7. ~~Where per-repo documentation locations live (§4) — config.yaml schema addition?~~ Resolved (2026-12-14): **`config.yaml`, a per-repo `docs` block** mapping ADR / PRD / PDR / architecture / architecture-revisions to a path (optional `repository` override → another registered repo). No global assumption — an unset location is "unknown"; the Coordinator discovers it on first use (scan the repo → suggest → confirm → record, propose→approve→write). Built: `config.example.yaml`, `docs/configuration.md`, flows gates note, coordinator "Documentation locations", `/mds-config` option.
 8. Contribution tool command name (§7) — `/mds-propose`, `/mds-contribute`, other?
 16. Project definition + repo selection (§13): where/how does a workspace define `projects` and map repos→projects? Nothing currently does (install explains the format; `/mds-config` edits repos only). A `/mds-project-create` command (or extending `/mds-config`) is a candidate. Investigate the install flow + config schema first. (Raised 2026-12-13.)
 9. ~~Update mechanism (§10)~~ Approved (2026-07-17): manifest model confirmed (managed/excluded + staged copy + backup + re-run setup + PR).
