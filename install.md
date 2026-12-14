@@ -15,6 +15,7 @@ Before running any step, detect where the installation stands and print one bloc
 | Config exists | `.mds-harness/config.yaml` exists |
 | Config populated | `repositories` or `projects` has entries |
 | ADE selection saved | `.mds-user-config.yaml` exists with a valid `ade.selected` |
+| Identity saved | `.mds-user-config.yaml` has `developer.name` + `developer.email` |
 | Links in place | spot-check `AGENTS.md` and `.agents/AGENTS.md` |
 
 Then say which situation this is:

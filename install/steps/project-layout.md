@@ -7,7 +7,7 @@ This step explains the layout the installation produces and records where things
 ```text
 <project-root>/
   .mds-harness/                     # the MDS Harness release (this repository, pinned to a tag)
-  .mds-user-config.yaml     # local developer preferences (ADE selection); never shared
+  .mds-user-config.yaml     # local developer preferences (ADE selection + identity); never shared
   AGENTS.md                 # link to .mds-harness/.agents/AGENTS.md
   .agents/                  # real directory with links into .mds-harness/.agents
   .claude/ .github/ .opencode/ .cursor/   # ADE-specific links, only for selected ADEs
@@ -25,7 +25,7 @@ many repositories or serves several projects from one team harness repo.
 | File | Owner | Purpose | Created by |
 |---|---|---|---|
 | `.mds-harness/config.yaml` | Team | Lists the `projects` and the project repositories (`url`, `common_name`, `directory`, `default_branch`, `platform`, `projects`) and the `harness` source/version block | [Retarget the team repository](retarget-repository.md) creates it at first install; [Workspace setup](workspace-setup.md) registers and clones repositories; `/mds-sync` reconciles later |
-| `.mds-user-config.yaml` | Developer (local) | ADE selection and other personal preferences | [Choose ADEs](choose-ades.md) |
+| `.mds-user-config.yaml` | Developer (local) | ADE selection + developer identity (name, git email, optional handle) | [Choose ADEs](choose-ades.md) + [Capture developer identity](capture-identity.md) |
 
 `.mds-user-config.yaml` is personal: keep it out of version control by adding it to the repository-local Git exclude (`.git/info/exclude`) when the project root is a Git repository. Never store personal preferences in `.mds-harness/config.yaml`.
 

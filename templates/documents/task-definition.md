@@ -5,7 +5,7 @@
 | id     | {{Unique task id}}             |
 | title  | {{Short task title}}           |
 | status | {{todo}}                       |
-| owner  | {{Name or git identity}}       |
+| owner  | {{Name and surname of owner}}  |
 | branch | {{The branch carrying this task}} |
 | links  | {{PRD / PDR / ADR / PR / issue}} |
 
