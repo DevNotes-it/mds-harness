@@ -8,9 +8,9 @@ This step explains the layout the installation produces and records where things
 <project-root>/
   .mds-harness/                     # the MDS Harness release (this repository, pinned to a tag)
   .mds-user-config.yaml     # local developer preferences (ADE selection + identity); never shared
-  AGENTS.md                 # link to .mds-harness/.agents/AGENTS.md
-  .agents/                  # real directory with links into .mds-harness/.agents
-  .claude/ .github/ .opencode/ .cursor/   # ADE-specific links, only for selected ADEs
+  AGENTS.md                 # link to .agents/AGENTS.md
+  .agents/                  # real dir: the materialized effective set (copies)
+  .claude/ .github/ .opencode/ .cursor/   # ADE wiring to .agents/, only for selected ADEs
   <group folders>/          # optional subfolders that group repositories
     <repository>/           # a repository, at its `directory` path (e.g. backend/api)
 ```
