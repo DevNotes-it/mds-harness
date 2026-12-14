@@ -10,6 +10,20 @@ MDS Harness is a versioned, installable toolkit that sets up AI-agent working en
 - **Verifies the result**: a built-in check confirms the effective set and every ADE link is correct, and reports conflicts instead of overwriting anything.
 - **Manages a multi-repo workspace**: `.mds-harness/config.yaml` registers the project's repositories so agents resolve names to folders consistently.
 
+## Quick start
+
+Fetch a pinned release into your project root (a detached `HEAD` at the tag):
+
+```sh
+git clone --branch v1.0.0 git@github.com:DevNotes-it/mds-harness.git .mds-harness
+```
+
+Use any release tag; list them with `git ls-remote --tags git@github.com:DevNotes-it/mds-harness.git`.
+
+This command is the mechanical first step only. A working setup — a retargeted
+`origin`, `config.yaml`, the materialized effective set, and your ADEs wired —
+comes from the agent-driven [Install](#install) below.
+
 ## Install
 
 MDS Harness is installed by an agent, bootstrapped from [install.md](install.md):
