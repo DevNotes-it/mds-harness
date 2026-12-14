@@ -23,9 +23,9 @@ Show the developer the improvement and ask. Offer the three outcomes:
 - **Promote** — move the improved skill into `customizations/<skill>/`. It
   overrides the harness default at runtime (precedence: repo > project >
   harness) and is committed to the team harness repo, shared with the team.
-- **Contribute upstream** — open a PR/MR to `harness.source_repository` with the
-  improved general skill, using the developer's existing `gh` / `glab` login and
-  the repository's `platform`.
+- **Contribute upstream** — run `/mds-contribute` to open a fork-based PR/MR to
+  `harness.source_repository` with the improved general skill, using the
+  developer's existing `gh` / `glab` login.
 - **Discard** — delete the staged copy.
 
 ## After a skill was promoted
