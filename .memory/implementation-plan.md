@@ -140,8 +140,8 @@ Hook that captures LLM response metadata per call → `metrics.json` + `metrics.
 
 ## Merge gate
 
-- [ ] Phases 1–7 complete (at minimum: templates, gates, flows + fast track, doc definitions, customization + self-improvement, contribution tool).
-- [ ] Install dry-run passes.
-- [ ] `docs/` up to date.
-- [ ] Then merge `feat/mds-install-flow` → `main`.
+- [x] Phases 1–7 complete (templates, gates, flows + fast track, doc definitions, customization + self-improvement, contribution tool).
+- [x] Install dry-run passes (2026-12-14): full copy-model install against a mock workspace with the real harness content + a team customization — `default-setup` materializes the effective set + wires ADEs, `verify` passes, idempotent re-run, customizations override/add correctly.
+- [x] `docs/` up to date.
+- [ ] Then merge `feat/mds-install-flow` → `main` (needs explicit approval + push).
 - [ ] Phase 8 (metrics/cost) is post-merge — do not block the merge on it.
