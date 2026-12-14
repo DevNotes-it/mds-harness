@@ -53,7 +53,7 @@ Rule: always up to date (main rule #3). Document only what exists.
 - [x] `docs/configuration.md` — `config.yaml` (harness + repositories), `.mds-user-config.yaml` (ADE selection).
 - [x] `docs/workspace-layout.md` — project-root layout, `.mds-harness/`, links.
 - [x] Add the "keep docs up to date" rule to the shipped `.agents/AGENTS.md`.
-- [ ] Later, as features land: `docs/customization.md`, `docs/templates.md`, `docs/flows.md`.
+- [x] `docs/customization.md` + `docs/templates.md` (built Phase 6 step 5); the flows doc lives in `docs/flows/` (README + fast-track / task / epic / spike-research / hotfix / memory).
 
 ## Phase 3 — Install dry-run (validate the foundation)
 
@@ -127,9 +127,46 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 - [x] Serves the self-improvement "contribute upstream" path — the `self-improvement` skill's outcome now runs `/mds-contribute`.
 - [x] Docs: `docs/commands.md` section + README + `docs/README.md` index; `docs/design/continuity.md` refreshed to the current state.
 
-## Phase 8 — Metrics + cost tracking (post-merge, NOT a merge-gate blocker)
+## Phase 8 — Metrics + cost tracking — DEFERRED (2026-12-14), continue later
 
-Hook that captures LLM response metadata per call → `metrics.json` + `metrics.md` in the task dir, so we can estimate token cost per task and analyze which agent uses how many tokens.
+**Status:** deferred by the developer (2026-12-14). Not started. Resume from
+this section.
+
+**Grounding analysis (2026-12-14) — read before building anything.** Three
+facts shape the scope:
+
+1. **The PRD excludes hooks by default.** `docs/design/prd/mds-harness-core.md`
+   non-goals: "v1 excludes MCP integrations … and **hook configs by default**."
+2. **The harness does not own the LLM calls.** It configures/governs the ADEs;
+   it installs instructions/commands/skills into each ADE's read dirs (the
+   customize tool wires symlinks only). Token metadata lives inside each ADE's
+   runtime, which the harness never proxies — there is no universal tap.
+3. **Per-ADE capture is a research question** ("verify per ADE which hook/event
+   API exposes token metadata"). In this harness's flow model that is a
+   **spike/research** — findings + follow-up tasks, no production code.
+
+**The split this implies:**
+
+- **ADE-independent (buildable anytime):** metadata schema + storage convention
+  (`metrics.json` append-only under each task dir + rendered `metrics.md`) + the
+  deterministic Python aggregator (cost, per-agent, per-model, cache savings).
+  This is the "mechanical = tool" part. But with no capture mechanism
+  `metrics.json` stays empty.
+- **ADE-dependent capture:** per-ADE hook wiring — uncertain, partly outside the
+  PRD's v1 scope.
+
+**Resume path — pick one (needs the developer's decision):**
+
+1. **Spike/research** — survey the 6 ADEs (opencode, claude-code, copilot-cli,
+   vscode, cursor, omp) for hook / token-metadata capabilities; write findings
+   under `sdlc/`; produce follow-up task definitions. (Matches the flow model;
+   decides scope before code.)
+2. **Build the ADE-independent slice** — schema + storage + aggregator tool;
+   defer capture to a later spike.
+3. **Scope down / park** — the PRD excludes hook configs by default in v1; narrow
+   Phase 8 to docs/planning or defer it past v1.
+
+**Original subtasks (the plan at resume time):**
 
 - [ ] Design the per-call metadata schema: input/output/total tokens, cached tokens, reasoning tokens, model + provider, **agent/role**, task id, session id, timestamp, TPS, TTFT, duration, status/retries, estimated cost (tokens × model price).
 - [ ] Store `metrics.json` (append-only, one entry per call) + render `metrics.md` (totals, cost, per-agent breakdown, per-model breakdown, cache savings) under each task dir.

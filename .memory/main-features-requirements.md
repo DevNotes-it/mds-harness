@@ -1,7 +1,7 @@
 # MDS Harness — requirements for main (merged as v1.0.0)
 
 Captured: 2026-07-17, from conversation with Dariusz.
-Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). Phase 8 (metrics/cost) remains as post-merge work.
+Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). **Phase 8 (metrics/cost) is deferred** (2026-12-14) — continue later; resume pointers + grounding analysis in `implementation-plan.md` → Phase 8.
 
 ## Main rules (govern everything)
 
