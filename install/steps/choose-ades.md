@@ -13,7 +13,7 @@ Ask the developer which ADEs to configure. Allow multiple choices or none. Offer
 - `cursor`
 - `omp`
 
-Wait for an explicit answer. An empty or unclear answer is unanswered; ask again. "None" is a valid answer and means only the shared links are created.
+Wait for an explicit answer. An empty or unclear answer is unanswered; ask again. "None" is a valid answer and means only the shared effective set is materialized (no ADE wiring).
 
 ## Reuse a saved choice
 

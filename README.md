@@ -35,7 +35,7 @@ To re-run or repair, attach `.mds-harness/install.md` the same way. Reruns are s
 After installation these slash commands are available (prefix `mds-`):
 
 - **`/mds-update [version]`** — move `.mds-harness` to a release (or the latest) via the manifest-driven update tool: a dry-run `plan`, then `apply` stages + backs up + replaces managed paths + bumps `version`/`previous_version`/`updated` in `config.yaml` + verifies, then re-runs the install steps and opens a PR/MR. Team data is never touched.
-- **`/mds-sync`** — keep every repository (including `.mds-harness`) on its default branch, clean and up to date, reconcile install links, register cloned repositories, and reconcile `config.yaml` with the on-disk structure.
+- **`/mds-sync`** — keep every repository (including `.mds-harness`) on its default branch, clean and up to date, reconcile the install, register cloned repositories, and reconcile `config.yaml` with the on-disk structure.
 - **`/mds-config`** — change settings: the local ADE selection (`.mds-user-config.yaml`) or the team repository list (`.mds-harness/config.yaml`), then re-run setup and verify.
 - **`/mds-project-create`** / **`/mds-project-edit`** — create a project and assign repositories, or edit an existing project (name, description, docs location, membership).
 - **`/mds-changelog [repo]`** — generate a changelog from Conventional Commits for a repository: run the deterministic tool, format it with the changelog-format skill, then offer to save and commit it.

@@ -82,7 +82,8 @@ developer:
   handle: <optional>
 ```
 
-`selected: []` means no ADEs (only the shared links are created). A task's
+`selected: []` means no ADEs (only the shared effective set is materialized, no
+ADE wiring). A task's
 `owner` is its owner's name and surname — "my tasks" queries match it against
 `developer.name` (an email is not used as the owner key: several emails can
 be attached to one account). Keep the file out of version control via

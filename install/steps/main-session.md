@@ -7,7 +7,7 @@ This step defines how the installation conversation runs. The developer asks the
 - Work from the project root: the folder that holds `.mds-harness` (or will hold it) and the project repositories.
 - Run the steps in the order listed in `steps.yaml`. A step that depends on an earlier one stops until that one is done.
 - Ask the developer every question a step defines, one blocking question at a time, in normal chat. Wait for an explicit answer before dependent work. Treat skipped, empty or unclear answers as unanswered and ask again.
-- Never delete, move or rename a file, folder or repository on your own. The only writes the installer performs are the ones a step explicitly defines: creating `.mds-harness`, creating links, and creating or updating `.mds-harness/config.yaml` and `.mds-user-config.yaml`.
+- Never delete, move or rename a file, folder or repository on your own. The only writes the installer performs are the ones a step explicitly defines: creating `.mds-harness`, materializing the effective set into `.agents/`, wiring the selected ADEs, and creating or updating `.mds-harness/config.yaml` and `.mds-user-config.yaml`.
 - Before any command that changes something outside the steps' own writes (a clone, a pull, a config edit), show the exact command and what it touches, and ask for approval.
 - When a step cannot complete, report what failed and why, then continue with the independent steps. Never stop the whole installation over one failing link or repository.
 - Do not copy agent definitions, flows or other resources from elsewhere into the project. MDS Harness ships what it installs; anything missing is reported, not invented.
