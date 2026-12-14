@@ -11,6 +11,22 @@ only when it pays.
   the matching flow file under `.mds-harness/docs/flows/` for the steps.
 - Read `.mds-harness/config.yaml` to resolve projects and repositories.
 
+## Documentation locations
+
+Per-repo docs (ADR, PRD, PDR, architecture, architecture revisions) live where
+each repo's `docs` config says — there is no global assumption.
+
+- Before creating a doc type, resolve its location from the target repository's
+  `docs` block in `config.yaml`.
+- If the location is unset (unknown): scan the repository for existing docs of
+  that type (e.g. `**/adr/`, `**/architecture/`, `docs/`, `doc/`), suggest a
+  location (an existing folder first, then a common convention, then ask the
+  developer), confirm it, and record it in `config.yaml` (propose → approve →
+  write). Never assume a location.
+- Planning artifacts (task definitions, implementation plans, epic summaries,
+  meeting notes, user stories, spike findings) live under `sdlc/`, never in a
+  code repo.
+
 ## Suggest a flow
 
 - Infer the flow from the developer's description; ask at most 1–2 questions,

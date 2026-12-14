@@ -41,6 +41,12 @@ The Coordinator tags the type; the flow is chosen by size.
 A gate is a reminder, not a wall: the developer can skip a document, but the
 skip is recorded in the task definition as their decision.
 
+When a gate requires a document, the Coordinator resolves **where it lives**
+from the target repo's `docs` config (`config.yaml`). There is no global
+assumption — an unset location is discovered on first use: scan the repo,
+suggest, confirm with the developer, record the answer. See
+[configuration.md](../configuration.md) for the schema.
+
 ## Where artifacts live
 
 Planning artifacts live in the **team harness repository**, under `sdlc/`:

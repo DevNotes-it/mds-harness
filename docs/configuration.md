@@ -36,10 +36,37 @@ projects, and a repository can belong to several projects.
 | `default_branch` | The remote's default branch. |
 | `platform` | `github` or `gitlab` (confirmed, not guessed). |
 | `projects` | Ids of the projects this repo belongs to. |
+| `docs` | Where this repo's ADR / PRD / PDR / architecture / architecture-revisions live (optional). |
 
 Repositories are registered and cloned by the `workspace-setup` install step;
 `/mds-sync` reconciles the config with the disk afterwards, and
 `/mds-project-create` / `/mds-project-edit` manage the project assignments.
+
+### Per-repo documentation locations
+
+Each repo's `docs` block maps a document type to a path. There is **no global
+assumption** — locations differ per repo, especially for brownfield projects.
+
+```yaml
+docs:
+  repository: api-docs              # optional: common_name of a registered repo holding the docs
+  adr: docs/adr/                    # path within that repo (this repo's directory if repository is unset)
+  prd: docs/prd/
+  pdr: docs/pdr/
+  architecture: docs/architecture/
+  architecture_revisions: docs/architecture/revisions/
+```
+
+A location left unset is **unknown**. On first use the Coordinator discovers
+it: it scans the repo for existing docs of that type (e.g. `**/adr/`,
+`**/architecture/`, `docs/`, `doc/`), suggests a location (an existing folder
+first, then a common convention, then asks the developer), confirms it, and
+records the answer in `config.yaml` (propose → approve → write). It never
+assumes a location.
+
+Planning artifacts (task definitions, implementation plans, epic summaries,
+meeting notes, user stories, spike findings) are a different matter: they live
+under `sdlc/` in the team harness repository, not in a code repo.
 
 ## `.mds-user-config.yaml` — developer, local
 

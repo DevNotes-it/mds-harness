@@ -35,3 +35,13 @@ repositories: []
   #   default_branch: main
   #   platform: github                # github | gitlab (confirmed, not guessed)
   #   projects: [backend]             # projects this repository belongs to
+  #   docs:                           # where this repo's docs live (optional; no global assumption)
+  #     repository: api-docs          # optional: common_name of a registered repo holding the docs
+  #     adr: docs/adr/                # ADRs — path within that repo (this repo's directory if repository is unset)
+  #     prd: docs/prd/                # PRDs
+  #     pdr: docs/pdr/                # PDRs
+  #     architecture: docs/architecture/
+  #     architecture_revisions: docs/architecture/revisions/
+  # A location left unset is unknown. On first use the Coordinator discovers it
+  # (scans the repo, suggests, confirms with the developer) and records the
+  # answer here — it never assumes a location. Brownfield repos differ per repo.
