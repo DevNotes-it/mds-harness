@@ -265,7 +265,7 @@ repositories:
 
 1. ~~`/mds-scan`: separate command/step vs detection folded into install + `/mds-sync`?~~ Resolved (2026-12-13): fold platform detection into install + `/mds-sync`; no separate `/mds-scan`. Ask + store `platform` per repo; auto-detect only as a suggestion.
 2. ~~Ticket worktree dir: exact naming format for "ticket number + slug"?~~ Resolved (2026-12-13): `.worktrees/<ticket>-<slug>/` — tracker id normalized to lowercase kebab + lowercase kebab slug joined by `-` (e.g. `.worktrees/mds-42-add-changelog/`); branch name mirrors it.
-3. Customization precedence order (repo-specific vs project-wide vs harness default)?
+3. ~~Customization precedence order (repo-specific vs project-wide vs harness default)?~~ Resolved (2026-12-14): **repo-specific > project customization > harness default** (most specific wins). A customization replaces the harness default at the same relative path; layers are disjoint at file level (customizations in excluded paths, defaults in managed paths). Recorded in `customizations/README.md` + `docs/design/architecture/customization-and-update.md`.
 4. ~~Document types~~ Resolved (2026-07-17): approved set = PRD, PDR, ADR, task definition, implementation plan + meeting notes + user stories. Work item / analysis / research / intake stay optional.
 5. ~~PR/MR tooling + auth model for the agent~~ Resolved (2026-12-13): `gh` (GitHub) / `glab` (GitLab) CLIs using the developer's existing login; harness stores no tokens; per-repo `platform` picks the CLI.
 6. ~~Convention for commits and PR/MR titles~~ Resolved (2026-07-17): Conventional Commits — see §12.
