@@ -40,11 +40,20 @@ merge commit `bb9452f`; previous version archived as `v0.1.0`).
 
 ## Next steps
 
-1. **Phase 8 (metrics + cost tracking)** — post-merge, not a gate blocker:
-   per-call LLM metadata → `metrics.json` + `metrics.md` per task dir; Python
-   tool aggregates cost + per-agent breakdown. Design first (`.memory/` plan).
-2. Optional housekeeping: the merged `feat/mds-install-flow` branch can be
-   deleted (local + remote) once no longer needed.
+**Phase 8 (metrics + cost tracking) is deferred** (2026-12-14) — continue
+later. Resume from `.memory/implementation-plan.md` → **Phase 8**. It records
+the grounding analysis (PRD excludes hooks by default; the harness does not own
+the LLM calls; per-ADE capture is a spike) and three resume options: spike /
+build the ADE-independent slice / scope down. Pick a direction with the
+developer before writing code.
+
+**Other deferred work (resume pointers):**
+
+- **Per-ADE agent-file generator (4a-gen)** — model/effort config + tiers;
+  deferred until the flow proves out (`.memory/implementation-plan.md` → Phase 4).
+
+Housekeeping done (2026-12-14): the merged feature branches were deleted
+(local + remote); `main` is the only branch.
 
 Full ordered checklist: `.memory/implementation-plan.md`.
 
