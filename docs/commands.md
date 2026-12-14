@@ -3,16 +3,19 @@
 After installation these slash commands are available (prefix `mds-`). Each one
 asks before it changes anything and reports what it did.
 
-## `/mds-update [version|branch]`
+## `/mds-update [version]`
 
-Move `.mds-harness` to a new release.
+Move `.mds-harness` to a new release via the manifest-driven update tool
+(`.agents/tools/update/mds_update.py`).
 
-- **Argument:** a version tag or branch; with none, the latest release.
-- Reads `harness.version` and `harness.source_repository` from `config.yaml`.
-- Shows the current → target and the exact commands, then asks for approval.
-- Checks out the target, updates the `harness` block (`previous_version`,
-  `version`, `updated`), and re-runs the install steps (idempotent).
-- Offers to commit + push the config change to your team repo — never upstream.
+- **Argument:** a version tag; with none, the latest release.
+- `plan` (dry run) shows current → target, the managed paths that will be
+  replaced, the team data preserved, and the config bump; asks for approval.
+- `apply` stages the release, backs up managed paths, replaces them, bumps
+  `harness.version` / `previous_version` / `updated`, and verifies. Team data
+  (`config.yaml`, `sdlc/`, `customizations/`, `repos-data/`) is never touched.
+- Re-runs the install steps (idempotent), then commits on a branch and opens a
+  PR/MR to your team repo — never upstream.
 
 ## `/mds-sync`
 
