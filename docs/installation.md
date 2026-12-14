@@ -36,6 +36,7 @@ The agent runs these in order (from `install/steps.yaml`):
 | retarget-repository | Points `origin` at your team repo, creates `config.yaml`, creates + pushes `main`. |
 | project-layout | Explains the layout the install produces (no writes). |
 | choose-ades | Asks which ADEs to configure; saves the choice to `.mds-user-config.yaml`. |
+| capture-identity | Records the developer identity (name + git email; detected from git, confirmed or corrected) in `.mds-user-config.yaml`. Optional — never blocks the install. |
 | default-setup | Creates the shared and ADE-specific links. |
 | verify | Checks every link; reports problems, changes nothing. |
 | workspace-setup | Materializes the workspace: clones configured repositories to their `directory` paths; on a first install, registers repos found on disk and guides the first projects. |
@@ -49,6 +50,8 @@ The install never guesses. On a first install it asks for:
 - your **team harness repository URL** — a clean, empty Git repo (required; the
   install stops without it),
 - your **ADE selection**,
+- your **developer identity** — name + git email, detected from git and
+  confirmed or corrected (an optional handle; skippable),
 - per repository found on disk: its **platform** (`github` / `gitlab`; a
   host-based suggestion is offered but never applied without confirmation),
 - per first project: `id`, `name`, `description`, and which repositories

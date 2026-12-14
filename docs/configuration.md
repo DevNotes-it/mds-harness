@@ -43,13 +43,20 @@ Repositories are registered and cloned by the `workspace-setup` install step;
 
 ## `.mds-user-config.yaml` — developer, local
 
-Holds personal preferences; never commit it. It currently stores the ADE
-selection:
+Holds personal preferences; never commit it. It stores the ADE selection and
+the developer identity:
 
 ```yaml
 ade:
   selected: [opencode, claude-code]
+developer:
+  name: <name and surname>   # the task owner match key
+  email: <git email>         # for commits
+  handle: <optional>
 ```
 
-`selected: []` means no ADEs (only the shared links are created). Keep the file
-out of version control via `.git/info/exclude`.
+`selected: []` means no ADEs (only the shared links are created). A task's
+`owner` is its owner's name and surname — "my tasks" queries match it against
+`developer.name` (an email is not used as the owner key: several emails can
+be attached to one account). Keep the file out of version control via
+`.git/info/exclude`.

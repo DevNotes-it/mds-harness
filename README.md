@@ -22,10 +22,11 @@ The agent walks through the steps in [install/steps.yaml](install/steps.yaml):
 
 1. Clone the pinned release into `.mds-harness`
 2. Retarget `origin` to your team's harness repository and record the source + version in `config.yaml`
-3. Choose the ADEs to configure (saved locally in `.mds-user-config.yaml`)
+3. Choose the ADEs to configure and record your identity (saved locally in `.mds-user-config.yaml`)
 4. Create shared and ADE-specific links
 5. Verify every link
-6. Summarize and tell you to reload your ADEs
+6. Set up the workspace: clone configured repositories to their `directory` paths, register repositories found on disk, and guide the first projects
+7. Summarize and tell you to reload your ADEs
 
 To re-run or repair, attach `.mds-harness/install.md` the same way. Reruns are safe: correct links are kept, conflicts are reported, nothing is overwritten.
 
@@ -34,19 +35,22 @@ To re-run or repair, attach `.mds-harness/install.md` the same way. Reruns are s
 After installation these slash commands are available (prefix `mds-`):
 
 - **`/mds-update [version|branch]`** — move `.mds-harness` to a specific release, a branch, or (with no argument) the latest from the canonical source; records `previous_version`, `version`, and `updated` in `config.yaml`, then re-runs the install steps.
-- **`/mds-sync`** — keep every repository (including `.mds-harness`) on its default branch, clean and up to date, reconcile install links, and register repositories from `config.yaml`.
+- **`/mds-sync`** — keep every repository (including `.mds-harness`) on its default branch, clean and up to date, reconcile install links, register cloned repositories, and reconcile `config.yaml` with the on-disk structure.
 - **`/mds-config`** — change settings: the local ADE selection (`.mds-user-config.yaml`) or the team repository list (`.mds-harness/config.yaml`), then re-run setup and verify.
+- **`/mds-project-create`** / **`/mds-project-edit`** — create a project and assign repositories, or edit an existing project (name, description, docs location, membership).
 - **`/mds-changelog [repo]`** — generate a changelog from Conventional Commits for a repository: run the deterministic tool, format it with the changelog-format skill, then offer to save and commit it.
+- **`/mds-start-work`** / **`/mds-resume-work`** / **`/mds-close-work`** — move a ticket through the SDLC: start (worktree + artifacts + draft PR/MR), resume (task state + next step), close (verify pushed, clean up, flip status).
 
 ## Layout after installation
 
 ```text
 <project-root>/
   .mds-harness/                     # MDS Harness checkout (origin = your team repo, on main)
-  .mds-user-config.yaml     # local ADE selection (never committed)
+  .mds-user-config.yaml     # local ADE selection + developer identity (never committed)
   AGENTS.md                 # link to .mds-harness/.agents/AGENTS.md
   .agents/                  # real directory with links into .mds-harness/.agents
-  <repository folders>/     # registered in .mds-harness/config.yaml
+  <group folders>/          # optional subfolders that group repositories
+    <repository>/           # at its `directory` path in .mds-harness/config.yaml
 ```
 
 ## Repository layout

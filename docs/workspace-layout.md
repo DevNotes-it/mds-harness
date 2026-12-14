@@ -5,7 +5,7 @@ After installation, the project root looks like this:
 ```text
 <project-root>/
   .mds-harness/                 # the MDS Harness release (origin = team repo, on main)
-  .mds-user-config.yaml         # local ADE selection (never committed)
+  .mds-user-config.yaml         # local ADE selection + developer identity (never committed)
   AGENTS.md                     # link to .mds-harness/.agents/AGENTS.md
   .agents/                      # real directory with links into .mds-harness/.agents
   .claude/ .github/ .opencode/ .cursor/   # ADE-specific links, only for selected ADEs
@@ -42,4 +42,4 @@ target by hand — rerun the install, `/mds-sync`, or `/mds-update` to reconcile
 | File | Owner | Purpose |
 |---|---|---|
 | `.mds-harness/config.yaml` | Team | Repositories + the `harness` source/version block. |
-| `.mds-user-config.yaml` | Developer | ADE selection; never committed. |
+| `.mds-user-config.yaml` | Developer | ADE selection + developer identity; never committed. |
