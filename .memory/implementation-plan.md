@@ -118,14 +118,14 @@ Resolve Q3. ✅ Resolved (2026-12-14): precedence = **repo-specific > project cu
 - [x] **Step 4 — update conflict handling (built 2026-12-14, commits `c1c7f93`…`6bfe564`):** update tool `conflicts --version <v>` stages the release, maps each `customizations/` file to its `.agents/` managed path, and classifies it **masked / adopted / orphaned / added_by_release / unchanged / new_file** with keep-retire-rework guidance. Read-only (reuses existing staging); `--json`. `/mds-update` runs it between `plan` and `apply`. Tested against a mock repo covering every classification + post-apply re-check.
 - [x] **Step 5 — docs (built 2026-12-14, commit `72ae230`):** `docs/customization.md` (precedence, where customizations live, the materialized effective set, self-improvement, update conflict handling) + `docs/templates.md` (SDLC document / handover / GitHub ruleset templates); both indexed in `docs/README.md`. **Phase 6 complete.**
 
-## Phase 7 — Contribution tool
+## Phase 7 — Contribution tool ✅ COMPLETE
 
-Resolve Q8.
+Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 
-- [ ] Command (`/mds-propose` or similar): fork-based PR/MR to `harness.source_repository`, contributor's own credentials (`gh` / `glab`).
-- [ ] Suggestion / PR description template.
-- [ ] Serves the self-improvement "contribute upstream" path (§9).
-- [ ] `docs/` page for it.
+- [x] Command `.agents/commands/mds-contribute.md`: fork-based PR/MR to `harness.source_repository`, the contributor's own `gh` / `glab` login. Agent-driven (fork/branch/PR state varies); works in a scratch clone outside the project root; never pushes to the team repo or upstream directly; never modifies the installed `.mds-harness/`. Platform confirmed from the URL host, never guessed.
+- [x] PR description template `templates/contribution.md` (Improvement / Changes / Why upstream / How to test / Credits).
+- [x] Serves the self-improvement "contribute upstream" path — the `self-improvement` skill's outcome now runs `/mds-contribute`.
+- [x] Docs: `docs/commands.md` section + README + `docs/README.md` index; `docs/design/continuity.md` refreshed to the current state.
 
 ## Phase 8 — Metrics + cost tracking (post-merge, NOT a merge-gate blocker)
 
