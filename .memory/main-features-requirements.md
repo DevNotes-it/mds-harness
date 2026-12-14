@@ -253,9 +253,7 @@ repositories:
 - **Resolved (2026-12-13):** planning artifacts live in the **team harness repo** (a dedicated top-level area, e.g. `sdlc/`), organized per project. The team harness repo is the "planning brain": implementation plans, task definitions, epic analysis, spike findings, and skip/decision records all persist there on `main`. **Code never goes there** — code stays in the project repos' worktrees/branches; the task definition's `branch` field links out to it. This also simplifies discovery: `/mds-my-current-tasks` reads the artifacts area (filter by `owner` + `status`), no branch enumeration.
 - **Reconciled with "protected, stays on main":** the protection is about keeping *code/work* out of the harness. The artifacts area is team data — a normal writable area, exempt from `/mds-update` managed paths (Phase 6 manifest `excluded_paths`).
 - **Resolved (2026-12-13) — artifact flow to `main`:** **always PR/MR + merge.** Every change to the `sdlc/` area (plans, task defs, status flips, skip/decision notes) goes through a branch in the harness repo → PR/MR → merge. Uniform + fully reviewed; the coordinator automates the mechanics (branch name, PR/MR via `gh`/`glab`, description from template) so it stays fast. Consequence: task execution touches two repos — code PR/MR in the code repo + record PR/MR in the harness repo.
-- **Open (need decisions):**
-  - Exact artifacts folder name + nesting (proposed `sdlc/<project-id>/{epics,tasks,spikes}/<ticket>-<slug>/`).
-  - How the user-config identity maps to a task's `owner` (git email? handle?).
+- **Resolved (2026-12-14):** artifacts folder = `sdlc/<project-id>/{epics,tasks,spikes}/<ticket>-<slug>/` (built in Phase 4a). User-config identity → task `owner`: **name and surname** — `developer.name` in `.mds-user-config.yaml`, captured at install by the `capture-identity` step (detected from git, confirmed or corrected, optional handle, skippable); `/mds-resume-work` matches `owner` against it. **Email rejected as owner key (2026-12-14): multiple emails can be attached to one account — the git email is kept in the config as the commit identity only.**
 
 ## Jargon
 
