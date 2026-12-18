@@ -1,7 +1,7 @@
 # MDS Harness — requirements for main (merged as v1.0.0)
 
 Captured: 2026-07-17, from conversation with Dariusz.
-Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). **Phase 8 (metrics/cost) is deferred** (2026-12-14) — continue later; resume pointers + grounding analysis in `implementation-plan.md` → Phase 8.
+Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). **Phase 8 (metrics + usage tracking) implemented 2026-12-18** — tokens only (price table skipped), per-ADE trigger capture; see §15.
 
 ## Main rules (govern everything)
 
@@ -254,6 +254,31 @@ repositories:
 - **Resolved (2026-12-13) — artifact flow to `main`:** **always PR/MR + merge.** Every change to the `sdlc/` area (plans, task defs, status flips, skip/decision notes) goes through a branch in the harness repo → PR/MR → merge. Uniform + fully reviewed; the coordinator automates the mechanics (branch name, PR/MR via `gh`/`glab`, description from template) so it stays fast. Consequence: task execution touches two repos — code PR/MR in the code repo + record PR/MR in the harness repo.
 - **Resolved (2026-12-14):** artifacts folder = `sdlc/<project-id>/{epics,tasks,spikes}/<ticket>-<slug>/` (built in Phase 4a). User-config identity → task `owner`: **name and surname** — `developer.name` in `.mds-user-config.yaml`, captured at install by the `capture-identity` step (detected from git, confirmed or corrected, optional handle, skippable); `/mds-resume-work` matches `owner` against it. **Email rejected as owner key (2026-12-14): multiple emails can be attached to one account — the git email is kept in the config as the commit identity only.**
 
+## 15. Metrics + usage tracking (Phase 8)
+
+Per-task LLM usage capture. Decisions (2026-12-17/18):
+
+- **Tokens only — no price table.** Cost computation was skipped by developer
+  decision; `metrics.jsonl` records tokens, model, provider, agent, task,
+  session, message, ts (+ optional reasoning / duration / TTFT / status).
+  Derive costs downstream if needed.
+- **Hook triggers, no daemon.** Thin per-ADE triggers (opencode plugin, omp
+  extension, claude-code `Stop` hook) invoke one shared Python tool
+  (`.agents/tools/metrics/mds_metrics.py`) that reads each ADE's native usage
+  store (read-only) and appends to the task's committed `metrics.jsonl`.
+  Triggers re-check the tool path per event — no restart needed after merge.
+- **Per task dir.** `metrics.jsonl` (append-only; JSONL not `.json` —
+  crash-safe + concurrent-ADE-safe) + rendered `metrics.md`, committed in the
+  task's `sdlc/` dir. Attribution via the worktree convention
+  `.worktrees/<project>/<task>/<repo>`; sessions outside task worktrees are
+  not captured.
+- **ADE coverage:** opencode / omp / claude-code = per message; copilot-cli =
+  session totals (deferred); cursor = deferred; vscode = gap (Copilot Chat
+  stable API exposes no token usage; the OTel path is not wired). Gaps are
+  reported in `docs/metrics.md`.
+- **PRD:** the "hook configs by default" exclusion now blesses per-ADE
+  metrics-capture triggers as the one exception.
+
 ## Jargon
 
 - **Team harness repo** (team repo): the team's own copy of mds-harness. `.mds-harness` `origin` points here. Seeded from a pinned release at install; carries team data (`config.yaml`, customizations, `repos-data/`). Updates merge new upstream releases into its `main`.
@@ -284,4 +309,4 @@ repositories:
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-14): `main` is canonical at the v1.0.0 merge commit (`bb9452f`); Phases 0–7 merged via PR #1. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: Phase 8 (metrics/cost) — see `implementation-plan.md`.
+- Current repo state (2026-12-18): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`); Phase 8 (metrics + usage tracking) implemented 2026-12-18. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: backlog (worktree-convention docs, `/mds-recap`).
