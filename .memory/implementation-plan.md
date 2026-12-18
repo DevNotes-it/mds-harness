@@ -145,7 +145,7 @@ by the shipped design:
    interception, no daemon.
 3. *"Per-ADE capture is a research spike"* → the spike is done: 6 ADEs
    surveyed; opencode/omp/claude-code captured per message; copilot-cli
-   session totals + cursor deferred; vscode = gap (reported in docs).
+   session totals deferred; cursor = estimated via context-window occupancy (ADR 0002, pending); vscode = gap (reported in docs).
 
 **What shipped:**
 
@@ -161,7 +161,8 @@ by the shipped design:
 - [x] Python tool (ADR 0001): `.agents/tools/metrics/mds_metrics.py` —
       `flush`/`render`/`doctor`/`rollup`; 12 tests.
 - [x] `docs/metrics.md` (lifecycle: install → run → store) + index.
-- [x] vscode/cursor/copilot-cli gaps reported in `docs/metrics.md`.
+- [x] vscode/copilot-cli gaps + cursor estimated-capture handling (ADR 0002)
+      reported in `docs/metrics.md`.
 
 **Deviations from the original subtasks:** `metrics.jsonl` (JSONL, not `.json`
 — crash-safe + concurrent-ADE-safe); no cost / price table (tokens only);

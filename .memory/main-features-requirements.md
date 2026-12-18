@@ -273,8 +273,10 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   `.worktrees/<project>/<task>/<repo>`; sessions outside task worktrees are
   not captured.
 - **ADE coverage:** opencode / omp / claude-code = per message; copilot-cli =
-  session totals (deferred); cursor = deferred; vscode = gap (Copilot Chat
-  stable API exposes no token usage; the OTel path is not wired). Gaps are
+  session totals (deferred); cursor = **estimated** via context-window
+  occupancy (`contextTokensUsed` — input/prompt side, cumulative; no
+  per-message tokens; ADR 0002, pending); vscode = gap (Copilot Chat stable
+  API exposes no token usage; the OTel path is not wired). Gaps + limits are
   reported in `docs/metrics.md`.
 - **PRD:** the "hook configs by default" exclusion now blesses per-ADE
   metrics-capture triggers as the one exception.

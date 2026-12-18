@@ -21,9 +21,11 @@ update with `/mds-update`). The install **Default setup** step
 | `omp` | `.omp/extensions/mds-metrics.ts` |
 | `claude-code` | `~/.claude/settings.json` Stop hook |
 
-`vscode`, `cursor`, and `copilot-cli` get no trigger (gaps — see *Graceful
-degradation*). Change the ADE selection in `.mds-user-config.yaml`, then re-run
-Default setup (or `/mds-update`) to add or remove triggers.
+`vscode` and `copilot-cli` get no trigger (gaps — see *Graceful degradation*).
+`cursor` gets a coarse **estimated** capture (context-window occupancy, not
+per-call tokens — [ADR 0002](design/adr/0002-cursor-token-estimates.md),
+implementation pending). Change the ADE selection in `.mds-user-config.yaml`,
+then re-run Default setup (or `/mds-update`) to add or remove triggers.
 
 ### 2. Run — when they execute
 
@@ -91,7 +93,7 @@ python3 $T rollup [--out report.md]         # aggregate all tasks (CI entry poin
 | ADE | Status |
 | --- | --- |
 | vscode | editor host — capture follows the agent inside it. Claude Code via the VS Code extension (WSL remote) → covered by the claude-code reader + Stop hook. Copilot Chat → **gap** when installed: the stable extension API exposes no token usage; the OTel export (`gen_ai.usage.*`) is the sanctioned path and is not wired. Windows-native claude-code transcripts (outside WSL) are not read (v1). |
-| cursor | not captured — hook tokens are parent-only and desktop-only; deferred |
+| cursor | **estimated only** — verified against live cursor data: hooks carry no tokens, per-bubble `tokenCount.inputTokens/outputTokens` = 0, no `cost`, `usageData` empty. The only signal is `contextTokensUsed` (context-window occupancy — estimated, input/prompt side, cumulative). Handled by recording it as a coarse per-task estimate (`status="estimated"`, input side only) — see [ADR 0002](design/adr/0002-cursor-token-estimates.md). Implementation pending. Attribution requires cursor opened in the task worktree; `empty-window` conversations have no task. |
 | copilot-cli | not captured — session×model totals in `events.jsonl`; deferred |
 
 ## Limits
