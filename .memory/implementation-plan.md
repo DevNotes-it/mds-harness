@@ -127,53 +127,45 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 - [x] Serves the self-improvement "contribute upstream" path — the `self-improvement` skill's outcome now runs `/mds-contribute`.
 - [x] Docs: `docs/commands.md` section + README + `docs/README.md` index; `docs/design/continuity.md` refreshed to the current state.
 
-## Phase 8 — Metrics + cost tracking — DEFERRED (2026-12-14), continue later
+## Phase 8 — Metrics + usage tracking ✅ COMPLETE (2026-12-18)
 
-**Status:** deferred by the developer (2026-12-14). Not started. Resume from
-this section.
+**Status:** implemented + merged (`feat/per-task-metrics`). **Tokens only —
+the price table was skipped by developer decision (2026-12-17); no cost
+computation.** Per-ADE trigger capture (opencode, omp, claude-code) → shared
+Python tool → committed `metrics.jsonl` per task + rendered `metrics.md`.
 
-**Grounding analysis (2026-12-14) — read before building anything.** Three
-facts shape the scope:
+**The 2026-12-14 deferral is superseded.** Its grounding analysis was resolved
+by the shipped design:
 
-1. **The PRD excludes hooks by default.** `docs/design/prd/mds-harness-core.md`
-   non-goals: "v1 excludes MCP integrations … and **hook configs by default**."
-2. **The harness does not own the LLM calls.** It configures/governs the ADEs;
-   it installs instructions/commands/skills into each ADE's read dirs (the
-   customize tool wires symlinks only). Token metadata lives inside each ADE's
-   runtime, which the harness never proxies — there is no universal tap.
-3. **Per-ADE capture is a research question** ("verify per ADE which hook/event
-   API exposes token metadata"). In this harness's flow model that is a
-   **spike/research** — findings + follow-up tasks, no production code.
+1. *"The PRD excludes hooks by default"* → the PRD now blesses per-ADE
+   metrics-capture triggers as the one exception (Phase 8).
+2. *"The harness does not own the LLM calls / no universal tap"* → correct, so
+   there is **no** universal tap: each trigger reads its own ADE's native
+   usage store (opencode.db, omp session JSONL, claude-code transcripts). No
+   interception, no daemon.
+3. *"Per-ADE capture is a research spike"* → the spike is done: 6 ADEs
+   surveyed; opencode/omp/claude-code captured per message; copilot-cli
+   session totals + cursor deferred; vscode = gap (reported in docs).
 
-**The split this implies:**
+**What shipped:**
 
-- **ADE-independent (buildable anytime):** metadata schema + storage convention
-  (`metrics.json` append-only under each task dir + rendered `metrics.md`) + the
-  deterministic Python aggregator (cost, per-agent, per-model, cache savings).
-  This is the "mechanical = tool" part. But with no capture mechanism
-  `metrics.json` stays empty.
-- **ADE-dependent capture:** per-ADE hook wiring — uncertain, partly outside the
-  PRD's v1 scope.
+- [x] Per-call schema (tokens only): `tokens{input,output,cache_read,cache_write}`,
+      `model`, `provider`, `agent`, `task`, `session`, `message`, `ts`;
+      optional `reasoning_tokens`, `duration_ms`, `ttft_ms`, `status`.
+- [x] `metrics.jsonl` (append-only) + `metrics.md` per task dir; watermarks +
+      message-id dedup; state gitignored.
+- [x] Triggers: opencode plugin (message events), omp extension
+      (`assistant_message`/`turn_end`), claude-code `Stop` hook (`--auto`).
+      `triggers/` is a managed path; `mds_customize.py` materializes per ADE
+      selection.
+- [x] Python tool (ADR 0001): `.agents/tools/metrics/mds_metrics.py` —
+      `flush`/`render`/`doctor`/`rollup`; 12 tests.
+- [x] `docs/metrics.md` (lifecycle: install → run → store) + index.
+- [x] vscode/cursor/copilot-cli gaps reported in `docs/metrics.md`.
 
-**Resume path — pick one (needs the developer's decision):**
-
-1. **Spike/research** — survey the 6 ADEs (opencode, claude-code, copilot-cli,
-   vscode, cursor, omp) for hook / token-metadata capabilities; write findings
-   under `sdlc/`; produce follow-up task definitions. (Matches the flow model;
-   decides scope before code.)
-2. **Build the ADE-independent slice** — schema + storage + aggregator tool;
-   defer capture to a later spike.
-3. **Scope down / park** — the PRD excludes hook configs by default in v1; narrow
-   Phase 8 to docs/planning or defer it past v1.
-
-**Original subtasks (the plan at resume time):**
-
-- [ ] Design the per-call metadata schema: input/output/total tokens, cached tokens, reasoning tokens, model + provider, **agent/role**, task id, session id, timestamp, TPS, TTFT, duration, status/retries, estimated cost (tokens × model price).
-- [ ] Store `metrics.json` (append-only, one entry per call) + render `metrics.md` (totals, cost, per-agent breakdown, per-model breakdown, cache savings) under each task dir.
-- [ ] Build the hook that captures response metadata → appends `metrics.json`. **ADE-dependent:** verify per ADE which hook/event API exposes token metadata; degrade gracefully + report the gap where it does not.
-- [ ] Python tool (ADR 0001): aggregate `metrics.json` → `metrics.md`, compute cost, roll up per-agent totals across tasks.
-- [ ] Decide granularity: per task dir (primary) + a cross-task rollup for per-agent analytics.
-- [ ] `docs/` page for it (after build).
+**Deviations from the original subtasks:** `metrics.jsonl` (JSONL, not `.json`
+— crash-safe + concurrent-ADE-safe); no cost / price table (tokens only);
+`rollup` is the CI aggregation entry point.
 
 ## Merge gate — DONE (2026-12-14)
 
@@ -181,4 +173,4 @@ facts shape the scope:
 - [x] Install dry-run passes (2026-12-14): full copy-model install against a mock workspace with the real harness content + a team customization — `default-setup` materializes the effective set + wires ADEs, `verify` passes, idempotent re-run, customizations override/add correctly.
 - [x] `docs/` up to date.
 - [x] Merged `feat/mds-install-flow` → `main`: PR #1 opened + merged (merge commit `bb9452f`, all 59 Conventional Commits preserved); previous version archived as tag `v0.1.0` (old `main` `b32bee5`); new version tagged `v1.0.0` (new `main`).
-- [x] Phase 8 (metrics/cost) is post-merge — do not block the merge on it. (Still open as future work.)
+- [x] Phase 8 (metrics/usage tracking) delivered post-merge (2026-12-18 — tokens only, per-ADE triggers; price table skipped).

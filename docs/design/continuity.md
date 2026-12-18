@@ -5,7 +5,9 @@ It captures the current state and next steps. The living checklist stays in
 `.memory/`; this doc points to it.
 
 **Branch:** `main` is canonical. Phases 0–7 shipped as **v1.0.0** (merged via PR #1,
-merge commit `bb9452f`; previous version archived as `v0.1.0`).
+merge commit `bb9452f`; previous version archived as `v0.1.0`). **Phase 8
+(metrics + usage tracking) implemented 2026-12-18** — tokens only (price table
+skipped), per-ADE trigger capture.
 
 ## How to resume
 
@@ -40,17 +42,22 @@ merge commit `bb9452f`; previous version archived as `v0.1.0`).
 
 ## Next steps
 
-**Phase 8 (metrics + cost tracking) is deferred** (2026-12-14) — continue
-later. Resume from `.memory/implementation-plan.md` → **Phase 8**. It records
-the grounding analysis (PRD excludes hooks by default; the harness does not own
-the LLM calls; per-ADE capture is a spike) and three resume options: spike /
-build the ADE-independent slice / scope down. Pick a direction with the
-developer before writing code.
+**Phase 8 (metrics + usage tracking) is COMPLETE** (2026-12-18) — per-task
+token capture via per-ADE triggers (opencode, omp, claude-code) → shared tool →
+committed `metrics.jsonl` + `metrics.md`. Tokens only (price table skipped by
+developer decision). The 2026-12-14 deferral is superseded; see
+`.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
 
-**Other deferred work (resume pointers):**
+**Remaining backlog (resume pointers):**
 
 - **Per-ADE agent-file generator (4a-gen)** — model/effort config + tiers;
   deferred until the flow proves out (`.memory/implementation-plan.md` → Phase 4).
+- **Worktree-convention docs** — the metrics triggers + `mds_metrics.py --auto`
+  use the workspace-root `.worktrees/<project>/<task>/<repo>` convention; the
+  flow/command docs still describe the old in-repo `.worktrees/<ticket>-<slug>`
+  layout and should be reconciled.
+- **`/mds-recap` command** — session recap (design questions in the backlog
+  item).
 
 Housekeeping done (2026-12-14): the merged feature branches were deleted
 (local + remote); `main` is the only branch.
