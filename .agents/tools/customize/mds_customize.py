@@ -4,8 +4,11 @@
 Deterministic tool (no agent judgment). It computes the EFFECTIVE set for the
 workspace-wide layers — for every command / agent / skill / AGENTS.md path the
 project customization wins over the harness default — copies it into the
-workspace `.agents/`, wires each selected ADE's read directory to it, and
-reports which harness originals a customization overwrote.
+workspace `.agents/`, wires each selected ADE's read directory to it, reports
+which harness originals a customization overwrote, and materializes the
+per-ADE metrics-capture triggers from `triggers/` (opencode plugin, omp
+extension; claude-code gets a self-scoping Stop hook in
+`~/.claude/settings.json`).
 
 Precedence handled here: project customization (`customizations/`) > harness
 default (`.mds-harness/.agents/`). Repo-specific customizations under
@@ -212,6 +215,128 @@ def link_check(dest, target):
 # verify
 # --------------------------------------------------------------------------
 
+# --- triggers (metrics capture, P8-METRICS) ----------------------------------
+
+TRIGGER_PLUGIN_DIR = "mds-metrics"
+
+
+def _replace_tree(src, dest, dry_run):
+    """Replace a harness-owned directory tree (the dest name is
+    harness-specific: `.opencode/plugins/mds-metrics/`)."""
+    if dry_run:
+        return
+    if os.path.exists(dest):
+        shutil.rmtree(dest)
+    shutil.copytree(src, dest)
+
+
+def _ensure_claude_stop_hook(workspace, dry_run):
+    """Add the mds-metrics Stop hook to ~/.claude/settings.json. Idempotent;
+    never touches other entries; corrupt JSON is a reported conflict. The
+    hook is self-scoping: `flush --auto` captures only sessions inside task
+    worktrees, and stays silent while the tool is not on main yet."""
+    claude_dir = os.path.expanduser("~/.claude")
+    if not os.path.isdir(claude_dir):
+        return "skipped (~/.claude not found)"
+    settings_path = os.path.join(claude_dir, "settings.json")
+    tool = os.path.join(workspace, ".mds-harness", ".agents", "tools",
+                        "metrics", "mds_metrics.py")
+    command = (f"python3 '{tool}' flush --source claude-code --auto "
+               f"2>/dev/null || true")
+    settings = {}
+    if os.path.isfile(settings_path):
+        try:
+            with open(settings_path) as fh:
+                settings = json.load(fh)
+        except (json.JSONDecodeError, OSError):
+            return (f"conflict: {settings_path} is not valid JSON; "
+                    f"left in place")
+    hooks = settings.setdefault("hooks", {})
+    stop = hooks.setdefault("Stop", [])
+    for entry in stop:
+        for h in entry.get("hooks", []):
+            if "mds_metrics.py" in h.get("command", ""):
+                return "already wired"
+    if dry_run:
+        return f"would add Stop hook to {settings_path}"
+    stop.append({"matcher": "",
+                 "hooks": [{"type": "command", "command": command,
+                            "timeout": 30}]})
+    tmp = settings_path + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(settings, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, settings_path)
+    return f"added Stop hook to {settings_path}"
+
+
+def materialize_triggers(harness, workspace, tools, dry_run):
+    """Materialize the per-ADE metrics-capture triggers from `triggers/`
+    into each ADE's read location. Trigger = thin invoker of the shared
+    Python tool; all data logic lives in the tool."""
+    triggers_src = os.path.join(harness, "triggers")
+    if not os.path.isdir(triggers_src):
+        return {"skipped": "no triggers/ in harness"}
+    report = {}
+    if "opencode" in tools:
+        src = os.path.join(triggers_src, "opencode")
+        dest = os.path.join(workspace, ".opencode", "plugins",
+                            TRIGGER_PLUGIN_DIR)
+        if os.path.isdir(src):
+            _replace_tree(src, dest, dry_run)
+            report["opencode"] = (("would materialize " if dry_run
+                                   else "materialized ") + dest)
+        else:
+            report["opencode"] = "skipped (no triggers/opencode)"
+    if "omp" in tools:
+        src = os.path.join(triggers_src, "omp", "mds-metrics.ts")
+        dest = os.path.join(workspace, ".omp", "extensions",
+                            "mds-metrics.ts")
+        if os.path.isfile(src):
+            if dry_run:
+                report["omp"] = f"would materialize {dest}"
+            else:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copyfile(src, dest)
+                report["omp"] = f"materialized {dest}"
+        else:
+            report["omp"] = "skipped (no triggers/omp/mds-metrics.ts)"
+    if "claude-code" in tools:
+        report["claude-code"] = _ensure_claude_stop_hook(workspace, dry_run)
+    return report
+
+
+def verify_triggers(workspace, tools):
+    """Trigger-side checks for --verify (issues list entries)."""
+    issues = []
+    if "opencode" in tools:
+        dest = os.path.join(workspace, ".opencode", "plugins",
+                            TRIGGER_PLUGIN_DIR, "index.ts")
+        if not os.path.isfile(dest):
+            issues.append(f"Missing opencode trigger: {dest}")
+    if "omp" in tools:
+        dest = os.path.join(workspace, ".omp", "extensions",
+                            "mds-metrics.ts")
+        if not os.path.isfile(dest):
+            issues.append(f"Missing omp trigger: {dest}")
+    if "claude-code" in tools:
+        settings_path = os.path.expanduser("~/.claude/settings.json")
+        wired = False
+        if os.path.isfile(settings_path):
+            try:
+                with open(settings_path) as fh:
+                    settings = json.load(fh)
+                for entry in settings.get("hooks", {}).get("Stop", []):
+                    for h in entry.get("hooks", []):
+                        if "mds_metrics.py" in h.get("command", ""):
+                            wired = True
+            except (json.JSONDecodeError, OSError):
+                pass
+        if not wired and os.path.isdir(os.path.expanduser("~/.claude")):
+            issues.append(f"claude-code Stop hook not wired in {settings_path}")
+    return issues
+
+
 def verify(effective, workspace, tools, names):
     """Re-check materialization + links without changing anything.
 
@@ -241,6 +366,7 @@ def verify(effective, workspace, tools, names):
         c = link_check(dest, target)
         if c:
             issues.append(c)
+    issues += verify_triggers(workspace, tools)
     return issues
 
 
@@ -303,6 +429,8 @@ def main():
         ade[os.path.relpath(dest, workspace)] = ensure_link(
             dest, target, args.dry_run)
 
+    triggers = materialize_triggers(harness, workspace, tools, args.dry_run)
+
     report = {
         "command": "customize",
         "effective_files": len(effective),
@@ -312,6 +440,7 @@ def main():
         "conflicts_left_in_place": conflicts,
         "root_AGENTS_md": root_status,
         "ade_wiring": ade,
+        "triggers": triggers,
         "dry_run": args.dry_run,
     }
     _emit(report, args.json, _render)
@@ -344,6 +473,10 @@ def _render(r):
         lines += ["", "## ADE wiring", ""]
         lines += [f"- `{d}`: {s}"
                   for d, s in sorted(r["ade_wiring"].items())]
+    if r.get("triggers"):
+        lines += ["", "## Triggers (metrics capture)", ""]
+        lines += [f"- `{k}`: {v}"
+                  for k, v in sorted(r["triggers"].items())]
     print("\n".join(lines))
 
 

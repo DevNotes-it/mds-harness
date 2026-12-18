@@ -47,5 +47,23 @@ python3 .mds-harness/.agents/tools/customize/mds_customize.py \
 
 Read the report: the effective file count, which harness originals a
 customization **overwrote**, which files a customization **added**, any
-**conflicts left in place**, and the ADE wiring results. Report the overwrites
-and conflicts to the developer, then continue to [Verify](verify.md).
+**conflicts left in place**, the ADE wiring results, and the **triggers**
+materialized for the metrics-capture feature. Report the overwrites and
+conflicts to the developer, then continue to [Verify](verify.md).
+
+## Triggers (metrics capture)
+
+The same run materializes the per-ADE metrics-capture triggers from
+`triggers/`, gated by the ADE selection:
+
+- `opencode` → `.opencode/plugins/mds-metrics/` (harness-owned directory,
+  refreshed on every run).
+- `omp` → `.omp/extensions/mds-metrics.ts`.
+- `claude-code` → adds a self-scoping `Stop` hook to
+  `~/.claude/settings.json` (idempotent; other entries are never touched;
+  corrupt JSON is reported as a conflict and left in place).
+
+Triggers are thin invokers of `.agents/tools/metrics/mds_metrics.py`; all
+capture logic lives in the tool. They re-check the tool path on every event,
+so capture starts automatically once the tool is on `main` — no restart
+needed.
