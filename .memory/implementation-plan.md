@@ -175,3 +175,23 @@ by the shipped design:
 - [x] `docs/` up to date.
 - [x] Merged `feat/mds-install-flow` → `main`: PR #1 opened + merged (merge commit `bb9452f`, all 59 Conventional Commits preserved); previous version archived as tag `v0.1.0` (old `main` `b32bee5`); new version tagged `v1.0.0` (new `main`).
 - [x] Phase 8 (metrics/usage tracking) delivered post-merge (2026-12-18 — tokens only, per-ADE triggers; price table skipped).
+
+## Follow-ups (post-Phase 8)
+
+Planned follow-ons to the metrics feature (tracked, not yet built):
+
+- [ ] **Task-close token summary** — wire `mds_metrics.py render` into
+      `/mds-close-work` so each task gets a per-model / per-agent / per-source
+      summary at close + a compact total line in the task definition's close
+      notes. `render` already produces the per-model breakdown; the integration
+      + compact line are pending. Per-model granularity covers opencode / omp /
+      claude-code (+ copilot-cli when implemented); cursor = coarse estimate
+      (no model split); vscode = gap. Plan in `docs/metrics.md` → Task-close
+      token summary.
+- [ ] **Cursor estimated capture** — implement the cursor reader (read
+      `contextTokensUsed` from `state.vscdb`, attribute via workspace → task
+      worktree) per ADR 0002. Decision recorded; implementation pending.
+- [ ] **File split** — split `mds_metrics.py` (~847 lines) into
+      `metrics_core.py` (schema + helpers + `tail_jsonl`) / `metrics_readers.py`
+      (opencode / omp / claude readers) / `mds_metrics.py` (entry: state +
+      commands + CLI). Developer-approved approach; pending.

@@ -55,13 +55,23 @@ trigger, never the capture pipeline.
   to its task dir `sdlc/<project>/tasks/<task>`. Sessions outside task
   worktrees are not captured — the work model is worktrees.
 
-## Capture sources
+## How token usage is retrieved per ADE
 
-| ADE | Store read | Granularity |
-| --- | --- | --- |
-| opencode | `opencode.db` — V1 `message` + V2 `session_message` | per message; V2 adds TTFT + duration |
-| omp | `~/.omp/agent/sessions/**/*.jsonl` | per message |
-| claude-code | `~/.claude/projects/<slug>/*.jsonl` | per message + thinking tokens |
+The shared tool (`.agents/tools/metrics/mds_metrics.py`) reads each ADE's
+native usage store **read-only** — no interception, no daemon. Per ADE:
+
+| ADE | Store (read-only) | What is read per model call | Per-model split? |
+| --- | --- | --- | --- |
+| opencode | `opencode.db` — V1 `message` + V2 `session_message` (SQLite) | `tokens {input, output, reasoning, cache{read, write}}`, `modelID`, `providerID`, `agent`; V2 `time.firstToken` → TTFT, `time` → duration | ✅ yes |
+| omp | `~/.omp/agent/sessions/**/*.jsonl` (or `omp stats -j`) | assistant `message.usage {input, output, cacheRead, cacheWrite, totalTokens}`, `model`, `provider`/`api` | ✅ yes |
+| claude-code | `~/.claude/projects/<slug>/*.jsonl` (transcripts) | assistant `message.usage {input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens}`, `output_tokens_details.thinking_tokens`, `model` | ✅ yes |
+| cursor | `state.vscdb` → `cursorDiskKV` → `composerData:<id>` → `contextTokensUsed` | context-window occupancy only (estimated, input/prompt side, cumulative) — no per-call tokens, no model split | ❌ estimate only (ADR 0002) |
+| copilot-cli | `~/.copilot/session-state/<id>/events.jsonl` → `session.shutdown` | per-session × model totals (input/output/cache/reasoning) | ✅ yes — deferred |
+| vscode | none — the stable extension API exposes no token usage | — | ❌ gap |
+
+Reads are incremental (watermarks + message-id dedup); `doctor` detects silent
+breakage. opencode / omp / claude-code give true per-call tokens; cursor gives
+a coarse occupancy estimate; copilot-cli is deferred; vscode is a gap.
 
 ## Data format
 
@@ -87,6 +97,32 @@ python3 $T render --task <task-dir>         # metrics.jsonl -> metrics.md
 python3 $T doctor                           # capture health + trigger presence
 python3 $T rollup [--out report.md]         # aggregate all tasks (CI entry point)
 ```
+
+## Task-close token summary (plan)
+
+At `/mds-close-work`, the task's captured tokens are summed into **one summary
+with per-model granularity**.
+
+**Granularity — per model where the source allows:**
+
+| Source | Per-model split |
+| --- | --- |
+| opencode / omp / claude-code | ✅ full — per-call `model` + `provider` + `tokens{input, output, cache_read, cache_write}` + `reasoning_tokens` |
+| cursor | ❌ coarse estimate only — `contextTokensUsed` has no model split (one estimated line, input side) |
+| copilot-cli | ✅ per-session × model totals — deferred |
+| vscode | ❌ not captured |
+
+**How (planned):**
+
+1. `/mds-close-work` runs `mds_metrics.py render --task <task-dir>` before
+   flipping the task status — the committed `metrics.md` carries the per-model
+   / per-agent / per-source breakdown + totals. `render` already does this.
+2. A compact one-line total (e.g. `1.2M in / 340K out across 4 models,
+   1 estimated session`) is appended to the task definition's close notes.
+
+**Status:** `render` exists and produces the per-model breakdown; the
+`/mds-close-work` integration + the compact total line are **planned** (not
+yet wired). Tracked in `.memory/implementation-plan.md`.
 
 ## Graceful degradation (known gaps)
 
