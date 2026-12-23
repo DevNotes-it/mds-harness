@@ -75,15 +75,21 @@ last assistant message's usage to `~/.claude/metrics.jsonl`, and is
 - **Redundant.** The `read_claude` transcript reader (PR #5) plus the
   Default-setup `Stop`-hook trigger already cover claude-code correctly.
 
-A later rewrite added per-session line-offset tracking so every model call in
-a turn is logged (fixing the 0.7% undercount), but introduced a new bug: it
-does **not dedup by `message_id`**, and Claude Code replays duplicate
-assistant lines (same `message.id` + identical `usage`, different
-`uuid`/`timestamp`), so it now **over-counts ~2.3×**. A verbatim snapshot of
-the hook + its config + the documented bug and required fix is kept at
-[`poc/claude-code-stop-hook/`](../../../poc/claude-code-stop-hook/). The
-production `read_claude` reader already dedups correctly and is the path to
-use.
+Two rewrites followed. The first added per-session line-offset tracking so
+every model call in a turn is logged (fixing the 0.7% undercount) but did not
+dedup — and Claude Code replays duplicate assistant lines (same `message.id` +
+identical `usage`, different `uuid`/`timestamp`), so it **over-counted ~2.3×**
+(verified: 14,889 / 18,083 vs. the correct 6,377 / 9,431). The second added a
+persistent per-session seen-set (keyed on `message.id`, content-hash fallback
+for null ids) that dedups correctly — **verified exact** (4 entries /
+in=670 / out=280 on a synthetic duplicate transcript; idempotent on re-run).
+
+A snapshot of the final hook + its config + the verification is kept at
+[`poc/claude-code-stop-hook/`](../../../poc/claude-code-stop-hook/). Even
+correct, it is still **not adopted**: it writes to an orphaned global
+`~/.claude/metrics.jsonl` (not the per-task file) and is not task-scoped. The
+production `read_claude` reader (PR #5) dedups by `message_id` and attributes
+to tasks via the worktree convention; it remains the path to use.
 
 ## Granularity
 
