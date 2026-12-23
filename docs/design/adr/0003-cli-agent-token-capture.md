@@ -1,0 +1,128 @@
+# 0003: CLI agent token capture — grok, copilot-cli, claude-code
+
+| Field      | Value                          |
+| ---------- | ------------------------------ |
+| Status     | Accepted                       |
+| Date       | 2026-12-23                     |
+| Decided by | Dariusz Luber                  |
+| Scope      | Metrics feature — grok CLI, copilot-cli, claude-code token capture |
+
+## Context
+
+The metrics feature captures per-task LLM token usage. Three CLI agents need
+support: **grok CLI** (`grok`, data in `~/.grok/`), **copilot-cli**
+(`copilot`, data in `~/.copilot/`), and **claude-code** (`claude`, data in
+`~/.claude/`). All three persist token data locally, so none needs a daemon,
+receiver, or per-call hook.
+
+## Decision
+
+Read tokens from each CLI's native store (read-only), attribute via `cwd`:
+
+### claude-code — `~/.claude/projects/<slug>/*.jsonl` (transcripts)
+
+Per-assistant-message `message.usage`: `input_tokens`, `output_tokens`,
+`cache_read_input_tokens`, `cache_creation_input_tokens`,
+`output_tokens_details.thinking_tokens`, `model`. Transcripts replay
+duplicate message entries, so reads are deduped by message `id` (last
+occurrence wins). Already implemented as `read_claude` in PR #5; attribution
+via project slug → worktree path.
+
+### copilot-cli — `~/.copilot/session-store.db` → `assistant_usage_events`
+
+Per-request rows: `input_tokens`, `output_tokens`, `cache_read_tokens`,
+`cache_write_tokens`, `reasoning_tokens`, `total_nano_aiu`,
+`time_to_first_token_ms`, `output_ttft_ms`, `inter_token_latency_ms`, `model`,
+`finish_reason`, `duration_ms`, `session_id`, `turn_index`, `agent_id`.
+Attribution: `sessions` table → `cwd`, `repository`, `branch`.
+Always persisted — no env var, no backfill gap.
+(Alternative: `COPILOT_OTEL_FILE_EXPORTER_PATH` OTel file exporter — opt-in,
+no backfill; the SQLite table is preferred. Exporter verified 2026-12-23:
+emits `type:"metric"` records `gen_ai.client.inference.usage.*` with
+`dataPoints[].value` + `gen_ai.response.model` attribute.)
+
+### grok CLI — `~/.grok/sessions/<cwd-encoded>/<session-id>/`
+
+- **TUI / interactive** — per-**turn** totals:
+  - `usage.json` — session ledger (rewritten each turn): `inputTokens`,
+    `outputTokens`, `cachedReadTokens`, `cacheCreationTokens`,
+    `reasoningTokens`, `totalTokens`, `modelCalls`, `costUsdTicks`,
+    `turnCount`, `primaryModelId`, `modelUsage` (per-model breakdown).
+  - `updates.jsonl` — append-only `turn_completed` lines carrying per-turn
+    `usage`.
+- **Headless** — per-**round**: `grok -p --output-format streaming-json` emits
+  `type:usage` lines (`input_tokens`, `output_tokens`,
+  `cache_read_input_tokens`, `cache_creation_input_tokens`,
+  `reasoning_tokens`).
+Attribution: `cwd` encoded in the session directory path.
+
+## Rejected: Claude Code per-turn Stop-hook logger (`~/.claude/hooks/log-metrics.sh`)
+
+A **Claude Code** `Stop` hook — a pure Claude Code artifact (registered in
+`~/.claude/settings.json`, fires on Claude Code's `Stop` event, mines Claude
+Code transcripts). It was *authored by* Grok CLI during a 2026-12-23 setup
+session, but it has nothing to do with Grok CLI at runtime. It appends the
+last assistant message's usage to `~/.claude/metrics.jsonl`, and is
+**rejected** because:
+
+- **Undercounts badly.** The `Stop` hook fires once per user *turn*, and the
+  script's `tail -n1` records only the *final* model call of each turn —
+  dropping every intermediate tool-loop call. Verified against a real
+  transcript (`1f87b06a…`, 10 unique model calls): the hook captured
+  in=42 / out=365 vs. the true in=5800 / out=5680 — **0.7% of input tokens**.
+- **Orphaned output.** It writes to `~/.claude/metrics.jsonl`, not the
+  per-task `<task-dir>/metrics.jsonl` the metrics pipeline reads.
+- **Redundant.** The `read_claude` transcript reader (PR #5) plus the
+  Default-setup `Stop`-hook trigger already cover claude-code correctly.
+
+## Granularity
+
+| ADE | Granularity | Source |
+| --- | --- | --- |
+| claude-code | per model call | transcript `message.usage` (deduped by message id) |
+| copilot-cli | per model call | `assistant_usage_events` |
+| grok CLI (TUI) | per user turn | `usage.json` / `updates.jsonl` |
+| grok CLI (headless) | per model round | `streaming-json` `type:usage` |
+
+## Limitations
+
+- **grok CLI TUI**: per-turn totals only in `usage.json` / `updates.jsonl`;
+  per-round counts are headless `streaming-json` only. No setting enables the
+  per-round stream in a TUI session.
+- **grok CLI**: `grok usage` reports plan/billing usage, **not** session
+  tokens; Stop hooks receive no token counts; `events.jsonl` marks rounds
+  (`loop_started` / `first_token`) without token counts.
+- **copilot-cli**: `assistant_usage_events` is preferred (always persisted);
+  the OTel file exporter is opt-in and does not backfill.
+- **claude-code**: `<synthetic>` zero-token assistant entries appear in
+  transcripts; the reader may emit zero-token rows for them (harmless for
+  totals, minor noise).
+
+## Verification (real data, 2026-12-23)
+
+- claude-code `read_claude` reader: 10 entries, in=5800 out=5680 — exact
+  match to deduped transcript ground truth.
+- claude-code `log-metrics.sh` Stop hook: in=42 out=365 — 0.7% of input
+  tokens (rejected, see above).
+- copilot-cli `assistant_usage_events`: `gpt-6-luna` input=203042 output=601
+  cache_read=200376 reasoning=239 ttft=2666ms finish=tool_calls.
+- copilot-cli OTel exporter (`COPILOT_OTEL_FILE_EXPORTER_PATH`, headless
+  `copilot -p`): input=28706 output=8 cache_read=16964 cache_write=11738,
+  model `claude-sonnet-5-5` — 69 spans incl. `gen_ai.client.inference.usage.*`.
+- grok CLI `usage.json`: `grok-4.7` inputTokens=814954 outputTokens=10451
+  cachedReadTokens=733184 reasoningTokens=6741 modelCalls=15 turnCount=2.
+- grok CLI headless `streaming-json`: `type:usage` lines with
+  `input_tokens` / `output_tokens` / `cache_read_input_tokens` /
+  `reasoning_tokens` per model round.
+
+## Consequences
+
+- All three are **readers** (read persisted stores + attribute via `cwd`),
+  like claude-code — no triggers, no daemon, no receiver.
+- grok CLI TUI capture is per-turn; headless capture is per-round. Both are
+  recorded; reports label the granularity.
+- claude-code uses the existing `read_claude` transcript reader (PR #5); a
+  per-turn Stop-hook logger is **not** added (it undercounts and is
+  orphaned).
+- Integration: grok + copilot-cli readers land in `mds_metrics.py` (PR #5) as
+  `--source grok` and `--source copilot-cli`.
