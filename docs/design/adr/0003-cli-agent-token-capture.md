@@ -75,6 +75,16 @@ last assistant message's usage to `~/.claude/metrics.jsonl`, and is
 - **Redundant.** The `read_claude` transcript reader (PR #5) plus the
   Default-setup `Stop`-hook trigger already cover claude-code correctly.
 
+A later rewrite added per-session line-offset tracking so every model call in
+a turn is logged (fixing the 0.7% undercount), but introduced a new bug: it
+does **not dedup by `message_id`**, and Claude Code replays duplicate
+assistant lines (same `message.id` + identical `usage`, different
+`uuid`/`timestamp`), so it now **over-counts ~2.3×**. A verbatim snapshot of
+the hook + its config + the documented bug and required fix is kept at
+[`poc/claude-code-stop-hook/`](../../../poc/claude-code-stop-hook/). The
+production `read_claude` reader already dedups correctly and is the path to
+use.
+
 ## Granularity
 
 | ADE | Granularity | Source |
