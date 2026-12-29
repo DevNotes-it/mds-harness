@@ -146,6 +146,68 @@ class MetricsTestCase(unittest.TestCase):
         self.flush("opencode", opencode_db=db)
         self.assertEqual(len(self.entries()), 1)
 
+    def test_opencode_watermarks_are_isolated_per_worktree(self):
+        db = self.tmp / "opencode.db"
+        con = sqlite3.connect(db)
+        con.executescript("""
+            CREATE TABLE session (id TEXT PRIMARY KEY, directory TEXT, path TEXT);
+            CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT, path TEXT);
+            CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, data TEXT,
+                                  time_created INTEGER);
+        """)
+        other_worktree = (
+            self.ws / ".worktrees" / "proj" / "task-y" / "repo")
+        other_task = (
+            other_worktree / "sdlc" / "proj" / "tasks" / "task-y")
+        other_task.mkdir(parents=True)
+        # Insert the other task first. A database-global watermark would skip
+        # its row when the current task is flushed first.
+        rows = (
+            ("ses_y", "msg_y", str(other_worktree)),
+            ("ses_x", "msg_x", str(self.worktree)),
+        )
+        for session, message, directory in rows:
+            con.execute("INSERT INTO session VALUES (?, ?, NULL)",
+                        (session, directory))
+            data = {
+                "role": "assistant",
+                "tokens": {"input": 10, "output": 2},
+                "modelID": "test-model", "providerID": "test-provider",
+            }
+            con.execute("INSERT INTO message VALUES (?, ?, ?, 1)",
+                        (message, session, json.dumps(data)))
+        con.commit()
+        con.close()
+
+        state_file = self.state_dir / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        # A legacy database-global watermark must not suppress either task.
+        state_file.write_text(json.dumps({
+            "opencode": {str(db): {"wm_v1": 2, "wm_v2": 0}},
+        }))
+        self.flush("opencode", opencode_db=db)
+        rc = mds_metrics.main([
+            "flush", "--source", "opencode", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--opencode-db", str(db),
+        ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+
+        # Both task-scoped watermarks must remain idempotent on a second pass.
+        self.flush("opencode", opencode_db=db)
+        mds_metrics.main([
+            "flush", "--source", "opencode", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--opencode-db", str(db),
+        ])
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+        state = json.loads(state_file.read_text())
+        self.assertEqual(
+            len(state["opencode"][str(db)]["worktrees"]), 2)
+
     def test_flush_auto_resolution(self):
         import os
         old_cwd = os.getcwd()

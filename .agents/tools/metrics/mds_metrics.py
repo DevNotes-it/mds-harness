@@ -519,7 +519,13 @@ def cmd_flush(args):
 
     if source == "opencode":
         db = Path(args.opencode_db) if args.opencode_db else default_opencode_db()
-        st = state.get("opencode", {}).get(str(db), {})
+        db_state = state.setdefault("opencode", {}).setdefault(str(db), {})
+        # Legacy watermarks were database-global: one task could advance the
+        # rowid past another task's rows. Keep new watermarks per task
+        # worktree. Existing metrics.jsonl message IDs provide dedup during
+        # the transition, so legacy watermarks are deliberately not reused.
+        worktrees = db_state.setdefault("worktrees", {})
+        st = worktrees.get(str(worktree), {})
         wm_v1, wm_v2 = st.get("wm_v1", 0), st.get("wm_v2", 0)
         new_v1, new_v2 = wm_v1, wm_v2
         for gen, rid, entry in read_opencode(db, worktree, wm_v1, wm_v2):
@@ -534,7 +540,7 @@ def cmd_flush(args):
             entry["task"] = task_id
             entries.append(entry)
         if not args.dry_run:
-            state.setdefault("opencode", {})[str(db)] = {
+            worktrees[str(worktree)] = {
                 "wm_v1": new_v1, "wm_v2": new_v2}
     else:
         sub = state.setdefault(source, {}).setdefault("files", {})
