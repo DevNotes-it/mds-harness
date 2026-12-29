@@ -272,20 +272,23 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   store (read-only) and appends to the task's committed `metrics.jsonl`.
   Triggers re-check the tool path per event — no restart needed after merge.
 - **Verification:** fixture tests cover reader attribution, deduplication,
-  task-scoped opencode watermarks, partial lines, rendering, rollup, and trigger
-  materialization. Legacy database-global opencode watermarks are ignored during
-  the transition; existing message IDs prevent duplicate entries.
+  task-scoped watermarks and file offsets, partial lines, Cursor estimates,
+  latest/peak reporting, rendering, summary, rollup, doctor legacy discovery,
+  and trigger materialization. Legacy database-global watermarks are ignored
+  during the transition; existing message IDs and legacy fingerprints prevent
+  duplicate entries. Live ADE stores are not used by CI, and live task
+  attribution remains unverified for copilot-cli, grok, and Cursor.
 - **Per task dir.** `metrics.jsonl` (append-only; JSONL not `.json` —
   crash-safe + concurrent-ADE-safe) + rendered `metrics.md`, committed in the
   task's `sdlc/` dir. Attribution via the worktree convention
   `.worktrees/<project>/<task>/<repo>`; sessions outside task worktrees are
   not captured.
 - **ADE coverage:** opencode / omp / claude-code = per message; copilot-cli =
-  session totals (deferred); cursor = **estimated** via context-window
-  occupancy (`contextTokensUsed` — input/prompt side, cumulative; no
-  per-message tokens; ADR 0002, pending); vscode = gap (Copilot Chat stable
-  API exposes no token usage; the OTel path is not wired). Gaps + limits are
-  reported in `docs/metrics.md`.
+  per-request SQLite reader (fixture-tested); grok TUI = per-turn reader
+  (fixture-tested); cursor = **estimated** via context-window occupancy
+  (`contextTokensUsed` — input/prompt side, cumulative; no per-message tokens;
+  ADR 0002); vscode = gap (Copilot Chat stable API exposes no token usage; the
+  OTel path is not wired). Gaps + limits are reported in `docs/metrics.md`.
 - **PRD:** the "hook configs by default" exclusion now blesses per-ADE
   metrics-capture triggers as the one exception.
 

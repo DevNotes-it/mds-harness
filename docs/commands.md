@@ -129,7 +129,8 @@ Resume work.
 Close work.
 
 - Confirms done + everything pushed; merges or closes the PR/MR.
-- Renders `metrics.md` from an existing task `metrics.jsonl` before worktree
-  cleanup; missing metrics does not block closure.
+- Renders `metrics.md` from an existing task `metrics.jsonl` and adds the
+  `mds_metrics.py summary` output to close notes before worktree cleanup;
+  missing metrics does not block closure.
 - Removes the worktree and prunes; flips the task status to done.
 - If not pushed: asks; an override is recorded in the task definition.

@@ -12,8 +12,9 @@
 The metrics feature captures per-task LLM token usage. Three CLI agents need
 support: **grok CLI** (`grok`, data in `~/.grok/`), **copilot-cli**
 (`copilot`, data in `~/.copilot/`), and **claude-code** (`claude`, data in
-`~/.claude/`). All three persist token data locally, so none needs a daemon,
-receiver, or per-call hook.
+`~/.claude/`). The readers use persisted data where it is available; no daemon,
+receiver, or model inference is involved. grok headless persistence remains a
+separate verification question.
 
 ## Decision
 
@@ -34,7 +35,10 @@ Per-request rows: `input_tokens`, `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `reasoning_tokens`, `total_nano_aiu`,
 `time_to_first_token_ms`, `output_ttft_ms`, `inter_token_latency_ms`, `model`,
 `finish_reason`, `duration_ms`, `session_id`, `turn_index`, `agent_id`.
-Attribution: `sessions` table → `cwd`, `repository`, `branch`.
+Attribution: `sessions` table → `cwd`, `repository`, `branch`. A row with a
+missing `cwd` blocks only the watermark advance, not later attributable rows;
+when late attribution arrives, the row is revisited and deduplicated. Native
+timestamps are normalized to UTC ISO 8601.
 Always persisted — no env var, no backfill gap.
 (Alternative: `COPILOT_OTEL_FILE_EXPORTER_PATH` OTel file exporter — opt-in,
 no backfill; the SQLite table is preferred. Exporter verified 2026-12-23:
@@ -43,17 +47,18 @@ emits `type:"metric"` records `gen_ai.client.inference.usage.*` with
 
 ### grok CLI — `~/.grok/sessions/<cwd-encoded>/<session-id>/`
 
-- **TUI / interactive** — per-**turn** totals:
+- **TUI / interactive — implemented and fixture-tested** — per-**turn** totals:
   - `usage.json` — session ledger (rewritten each turn): `inputTokens`,
     `outputTokens`, `cachedReadTokens`, `cacheCreationTokens`,
     `reasoningTokens`, `totalTokens`, `modelCalls`, `costUsdTicks`,
     `turnCount`, `primaryModelId`, `modelUsage` (per-model breakdown).
   - `updates.jsonl` — append-only `turn_completed` lines carrying per-turn
-    `usage`.
-- **Headless** — per-**round**: `grok -p --output-format streaming-json` emits
-  `type:usage` lines (`input_tokens`, `output_tokens`,
+    `usage`; per-model `modelCalls` is preserved as optional `model_calls`.
+- **Headless — not implemented** — `grok -p --output-format streaming-json`
+  emits `type:usage` lines (`input_tokens`, `output_tokens`,
   `cache_read_input_tokens`, `cache_creation_input_tokens`,
-  `reasoning_tokens`).
+  `reasoning_tokens`) on the stream. No persisted headless usage store was
+  found, so this ADR does not claim a headless reader.
 Attribution: `cwd` encoded in the session directory path.
 
 ## Rejected: Claude Code per-turn Stop-hook logger (`~/.claude/hooks/log-metrics.sh`)
@@ -98,7 +103,7 @@ to tasks via the worktree convention; it remains the path to use.
 | claude-code | per model call | transcript `message.usage` (deduped by message id) |
 | copilot-cli | per model call | `assistant_usage_events` |
 | grok CLI (TUI) | per user turn | `usage.json` / `updates.jsonl` |
-| grok CLI (headless) | per model round | `streaming-json` `type:usage` |
+| grok CLI (headless) | not implemented; stream-only observation, no persisted reader verified |
 
 ## Limitations
 
@@ -135,11 +140,14 @@ to tasks via the worktree convention; it remains the path to use.
 
 - The designs are **readers** (read persisted stores + attribute via `cwd`),
   like claude-code — no triggers, no daemon, no receiver.
-- grok CLI TUI capture is per-turn; headless capture is per-round. If
-  implemented, reports will label the granularity.
+- grok CLI TUI capture is per-turn and labelled accordingly. Headless capture
+  is not implemented because no persisted usage source was verified.
 - claude-code uses the existing `read_claude` transcript reader (PR #5); a
   per-turn Stop-hook logger is **not** added (it undercounts and is
   orphaned).
-- **Integration status:** only claude-code is implemented in `mds_metrics.py`.
-  The grok + copilot-cli readers remain pending; they are not yet available as
-  `--source grok` or `--source copilot-cli`.
+- **Integration status (2026-12-29):** claude-code, copilot-cli, and grok TUI
+  readers are implemented in `mds_metrics.py` and covered by synthetic fixtures.
+  copilot-cli uses per-worktree SQLite rowid watermarks; grok uses per-worktree
+  file offsets and per-model `turn_completed` entries. Fixture success does not
+  establish live task attribution. grok headless and VS Code Copilot Chat remain
+  unwired.

@@ -129,11 +129,13 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 
 ## Phase 8 — Metrics + usage tracking (PR #5 open)
 
-**Status:** core implemented on `feat/per-task-metrics` (PR #5, open; not
-merged). **Tokens only — the price table was skipped by developer decision
-(2026-12-17); no cost computation.** Per-ADE trigger capture (opencode, omp,
-claude-code) → shared Python tool → per-task `metrics.jsonl` + optional rendered
-`metrics.md`.
+**Status:** implemented on `feat/per-task-metrics` (PR #5, open; not merged).
+**Tokens only — the price table was skipped by developer decision (2026-12-17);
+no cost computation.** Trigger capture (opencode, omp, claude-code) and
+on-demand native readers (copilot-cli, grok TUI, Cursor estimates) → shared
+Python tool → per-task `metrics.jsonl` + rendered `metrics.md` + compact
+`summary`. Local fixture gates pass; live task attribution remains a
+verification follow-up for the on-demand readers.
 
 **The 2026-12-14 deferral is superseded.** Its grounding analysis was resolved
 by the current design:
@@ -145,8 +147,9 @@ by the current design:
    usage store (opencode.db, omp session JSONL, claude-code transcripts). No
    interception, no daemon.
 3. *"Per-ADE capture is a research spike"* → the spike is done: 6 ADEs
-   surveyed; opencode/omp/claude-code captured per message; copilot-cli
-   session totals deferred; cursor = estimated via context-window occupancy (ADR 0002, pending); vscode = gap (reported in docs).
+   surveyed; opencode/omp/claude-code captured per message; copilot-cli and
+   grok TUI have fixture-tested native readers; cursor = estimated via
+   context-window occupancy (ADR 0002); vscode = gap (reported in docs).
 
 **Current branch contents:**
 
@@ -160,12 +163,22 @@ by the current design:
       `triggers/` is a managed path; `mds_customize.py` materializes per ADE
       selection.
 - [x] Python tool (ADR 0001): `.agents/tools/metrics/mds_metrics.py` —
-      `flush`/`render`/`doctor`/`rollup`; fixture tests + GitHub Actions workflow.
-- [x] Task/worktree-scoped opencode watermarks + regression test; legacy
-      database-global watermarks are ignored during the transition.
+      `flush`/`render`/`summary`/`doctor`/`rollup`; fixture tests + GitHub
+      Actions workflow.
+- [x] Task/worktree-scoped database watermarks and JSONL file offsets;
+      legacy database-global watermarks are ignored during transition.
+- [x] copilot-cli SQLite reader with late-`cwd` watermark handling and UTC
+      timestamp normalization; grok TUI `turn_completed` reader with per-model
+      `model_calls`; Cursor estimate-only snapshots with stable semantic IDs,
+      Windows/WSL discovery, and latest/peak per-conversation reporting.
+- [x] OpenCode V2 type-based role filtering, OMP/Claude cross-task offset
+      regressions, legacy flat doctor discovery, and project-qualified rollup
+      keys; all are covered by synthetic fixtures.
 - [x] `docs/metrics.md` (lifecycle: install → run → store) + index.
-- [x] vscode/copilot-cli gaps + cursor estimated-capture handling (ADR 0002)
-      reported in `docs/metrics.md`.
+- [x] vscode gap + cursor estimated-capture handling (ADR 0002) reported in
+      `docs/metrics.md`; live attribution limitations are explicit.
+- [x] `/mds-close-work` renders `metrics.md` and adds `summary` output to close
+      notes; missing metrics do not block closure.
 
 **Deviations from the original subtasks:** `metrics.jsonl` (JSONL, not `.json`
 — crash-safe + concurrent-ADE-safe); no cost / price table (tokens only);
@@ -184,18 +197,11 @@ than live ADE data.
 
 Planned follow-ons to the metrics feature (tracked, not yet built):
 
-- [ ] **Task-close token summary** — wire `mds_metrics.py render` into
-      `/mds-close-work` so each task gets a per-model / per-agent / per-source
-      summary at close + a compact total line in the task definition's close
-      notes. `render` already produces the per-model breakdown; the integration
-      + compact line are pending. Per-model granularity covers opencode / omp /
-      claude-code (+ copilot-cli when implemented); cursor = coarse estimate
-      (no model split); vscode = gap. Plan in `docs/metrics.md` → Task-close
-      token summary.
-- [ ] **Cursor estimated capture** — implement the cursor reader (read
-      `contextTokensUsed` from `state.vscdb`, attribute via workspace → task
-      worktree) per ADR 0002. Decision recorded; implementation pending.
-- [ ] **File split** — split `mds_metrics.py` (~847 lines) into
+- [ ] **Live ADE verification** — demonstrate task attribution for copilot-cli,
+      grok TUI, and Cursor using a real task worktree; fixture tests do not
+      establish live attribution. grok headless persistence and VS Code
+      Copilot Chat remain separate gaps.
+- [ ] **File split** — split `mds_metrics.py` (~1,400 lines) into
       `metrics_core.py` (schema + helpers + `tail_jsonl`) / `metrics_readers.py`
       (opencode / omp / claude readers) / `mds_metrics.py` (entry: state +
       commands + CLI). Developer-approved approach; pending.

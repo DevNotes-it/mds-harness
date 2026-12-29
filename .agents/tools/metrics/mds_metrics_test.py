@@ -10,6 +10,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 
 import mds_metrics
 
@@ -129,7 +130,7 @@ class MetricsTestCase(unittest.TestCase):
             "tokens": {"input": 236980, "output": 341, "reasoning": 555,
                        "cache": {"read": 1000, "write": 200}},
         }
-        con.execute("INSERT INTO session_message VALUES (?, ?, 'message', 1, ?)",
+        con.execute("INSERT INTO session_message VALUES (?, ?, 'assistant', 1, ?)",
                     ("msg_v2_1", "ses_v2", json.dumps(data)))
         con.commit()
         con.close()
@@ -145,6 +146,39 @@ class MetricsTestCase(unittest.TestCase):
         self.assertEqual(entry["duration_ms"], 9244)
         self.flush("opencode", opencode_db=db)
         self.assertEqual(len(self.entries()), 1)
+
+    def test_opencode_v2_filters_by_session_message_type(self):
+        db = self.tmp / "opencode-v2-types.db"
+        con = sqlite3.connect(db)
+        con.executescript("""
+            CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT, path TEXT);
+            CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT,
+                                          type TEXT, seq INTEGER, data TEXT);
+        """)
+        con.execute("INSERT INTO session_v2 VALUES (?, ?, NULL)",
+                    ("ses_v2", str(self.worktree)))
+        payload = {
+            "tokens": {"input": 10, "output": 2},
+            "model": {"id": "v2-model", "providerID": "v2-provider"},
+        }
+        rows = (
+            ("msg_assistant", "assistant", None),
+            ("msg_user", "user", "assistant"),
+            ("msg_system", "system", None),
+            ("msg_compaction", "compaction", None),
+        )
+        for message_id, message_type, role in rows:
+            data = dict(payload)
+            if role is not None:
+                data["role"] = role
+            con.execute("INSERT INTO session_message VALUES (?, ?, ?, 1, ?)",
+                        (message_id, "ses_v2", message_type, json.dumps(data)))
+        con.commit()
+        con.close()
+        self.flush("opencode", opencode_db=db)
+        entries = self.entries()
+        self.assertEqual([entry["message"] for entry in entries],
+                         ["msg_assistant"])
 
     def test_opencode_watermarks_are_isolated_per_worktree(self):
         db = self.tmp / "opencode.db"
@@ -242,6 +276,14 @@ class MetricsTestCase(unittest.TestCase):
         return [json.loads(line) for line in metrics.read_text().splitlines()
                 if line.strip()]
 
+    def make_other_task(self):
+        other_worktree = (
+            self.ws / ".worktrees" / "proj" / "task-y" / "repo")
+        other_task = (
+            other_worktree / "sdlc" / "proj" / "tasks" / "task-y")
+        other_task.mkdir(parents=True)
+        return other_worktree, other_task
+
     # --- omp ------------------------------------------------------------------
 
     def make_omp_session(self, path, session_id="abc123",
@@ -298,10 +340,46 @@ class MetricsTestCase(unittest.TestCase):
         self.flush("omp", omp_sessions=sessions)
         self.assertEqual(self.entries(), [])
 
+    def test_omp_offsets_are_isolated_per_worktree(self):
+        sessions = self.tmp / "omp-sessions"
+        current_file = sessions / "proj" / "2026-12-17_task-x.jsonl"
+        other_file = sessions / "proj" / "2026-12-17_task-y.jsonl"
+        other_worktree, other_task = self.make_other_task()
+        self.make_omp_session(current_file, session_id="task-x",
+                              cwd=str(self.worktree))
+        self.make_omp_session(other_file, session_id="task-y",
+                              cwd=str(other_worktree))
+        state_file = self.state_dir / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        # Legacy file-global offsets must not consume either task's file.
+        state_file.write_text(json.dumps({"omp": {"files": {
+            str(current_file): {"offset": current_file.stat().st_size},
+            str(other_file): {"offset": other_file.stat().st_size},
+        }}}))
+        self.flush("omp", omp_sessions=sessions)
+        rc = mds_metrics.main([
+            "flush", "--source", "omp", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--omp-sessions", str(sessions),
+        ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+        self.flush("omp", omp_sessions=sessions)
+        mds_metrics.main([
+            "flush", "--source", "omp", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--omp-sessions", str(sessions),
+        ])
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+
     # --- claude-code ------------------------------------------------------------
 
-    def make_claude_transcript(self, projects_dir, session_id="sess-claude"):
-        slug = str(self.worktree).replace("/", "-")
+    def make_claude_transcript(self, projects_dir, session_id="sess-claude",
+                               worktree=None):
+        worktree = worktree or self.worktree
+        slug = str(worktree).replace("/", "-")
         project = projects_dir / slug
         project.mkdir(parents=True)
         transcript = project / f"{session_id}.jsonl"
@@ -337,7 +415,614 @@ class MetricsTestCase(unittest.TestCase):
         self.flush("claude-code", claude_projects=projects)
         self.assertEqual(len(self.entries()), 1)
 
+    def test_claude_offsets_are_isolated_per_worktree(self):
+        projects = self.tmp / "claude-projects"
+        other_worktree, other_task = self.make_other_task()
+        self.make_claude_transcript(projects, session_id="sess-x")
+        self.make_claude_transcript(projects, session_id="sess-y",
+                                    worktree=other_worktree)
+        current_file = projects / str(self.worktree).replace("/", "-") / "sess-x.jsonl"
+        other_file = projects / str(other_worktree).replace("/", "-") / "sess-y.jsonl"
+        state_file = self.state_dir / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps({"claude-code": {"files": {
+            str(current_file): {"offset": current_file.stat().st_size},
+            str(other_file): {"offset": other_file.stat().st_size},
+        }}}))
+        self.flush("claude-code", claude_projects=projects)
+        rc = mds_metrics.main([
+            "flush", "--source", "claude-code", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--claude-projects", str(projects),
+        ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+        self.flush("claude-code", claude_projects=projects)
+        mds_metrics.main([
+            "flush", "--source", "claude-code", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--claude-projects", str(projects),
+        ])
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+
+    # --- copilot-cli --------------------------------------------------------------
+
+    def make_copilot_db(self, path, events):
+        con = sqlite3.connect(path)
+        con.executescript("""
+            CREATE TABLE sessions (id TEXT PRIMARY KEY, cwd TEXT);
+            CREATE TABLE assistant_usage_events (
+                id INTEGER PRIMARY KEY, session_id TEXT, turn_index INTEGER,
+                agent_id TEXT, model TEXT, input_tokens INTEGER,
+                output_tokens INTEGER, cache_read_tokens INTEGER,
+                cache_write_tokens INTEGER, reasoning_tokens INTEGER,
+                duration_ms INTEGER, time_to_first_token_ms REAL,
+                finish_reason TEXT, created_at TEXT, event_id TEXT);
+        """)
+        for event in events:
+            session_id = event.get("session_id", "ses_copilot")
+            cwd = event.get("cwd", str(self.worktree))
+            con.execute("INSERT OR IGNORE INTO sessions (id, cwd) VALUES (?, ?)",
+                        (session_id, cwd))
+            con.execute("""
+                INSERT INTO assistant_usage_events (
+                    session_id, turn_index, agent_id, model, input_tokens,
+                    output_tokens, cache_read_tokens, cache_write_tokens,
+                    reasoning_tokens, duration_ms, time_to_first_token_ms,
+                    finish_reason, created_at, event_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                session_id, event.get("turn_index", 0),
+                event.get("agent_id", "agent-1"),
+                event.get("model", "copilot-model"),
+                event.get("input_tokens", 10), event.get("output_tokens", 2),
+                event.get("cache_read_tokens", 3),
+                event.get("cache_write_tokens", 4),
+                event.get("reasoning_tokens", 5),
+                event.get("duration_ms", 1234),
+                event.get("time_to_first_token_ms", 56.7),
+                event.get("finish_reason", "stop"),
+                event.get("created_at", "2026-12-29T10:00:00Z"),
+                event.get("event_id", "event-1"),
+            ))
+        con.commit()
+        con.close()
+
+    def test_copilot_unattributed_row_does_not_advance_watermark(self):
+        db = self.tmp / "copilot.db"
+        self.make_copilot_db(db, [
+            {"session_id": "ses_missing", "cwd": None,
+             "event_id": "event-missing"},
+            {"session_id": "ses_current", "cwd": str(self.worktree),
+             "event_id": "event-current"},
+        ])
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual([entry["message"] for entry in self.entries()],
+                         ["event-current"])
+        state = json.loads(self.state_dir.joinpath("state.json").read_text())
+        worktree_state = state["copilot-cli"][str(db)]["worktrees"][str(self.worktree)]
+        self.assertEqual(worktree_state["wm"], 0)
+
+        con = sqlite3.connect(db)
+        con.execute("UPDATE sessions SET cwd = ? WHERE id = 'ses_missing'",
+                    (str(self.worktree),))
+        con.commit()
+        con.close()
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual({entry["message"] for entry in self.entries()},
+                         {"event-missing", "event-current"})
+        self.assertEqual(len(self.entries()), 2)
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_copilot_watermark_recovers_when_row_belongs_elsewhere(self):
+        db = self.tmp / "copilot-other.db"
+        other_worktree, _ = self.make_other_task()
+        self.make_copilot_db(db, [
+            {"session_id": "ses_missing", "cwd": None,
+             "event_id": "event-missing"},
+            {"session_id": "ses_current", "cwd": str(self.worktree),
+             "event_id": "event-current"},
+        ])
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual(len(self.entries()), 1)
+        con = sqlite3.connect(db)
+        con.execute("UPDATE sessions SET cwd = ? WHERE id = 'ses_missing'",
+                    (str(other_worktree),))
+        con.commit()
+        con.close()
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual(len(self.entries()), 1)
+        state = json.loads(self.state_dir.joinpath("state.json").read_text())
+        worktree_state = state["copilot-cli"][str(db)]["worktrees"][str(self.worktree)]
+        self.assertEqual(worktree_state["wm"], 2)
+
+    def test_copilot_naive_timestamp_is_utc(self):
+        db = self.tmp / "copilot.db"
+        self.make_copilot_db(db, [{"created_at": "2026-12-29T10:00:00"}])
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual(self.entries()[0]["ts"], "2026-12-29T10:00:00Z")
+
+        epoch_db = self.tmp / "copilot-epoch.db"
+        self.make_copilot_db(epoch_db, [{
+            "session_id": "ses_epoch", "event_id": "event-epoch",
+            "created_at": "1798018469000",
+        }])
+        self.flush("copilot-cli", copilot_db=epoch_db)
+        self.assertEqual(self.entries()[-1]["ts"],
+                         mds_metrics.epoch_to_iso(1798018469000))
+
+    # --- grok ---------------------------------------------------------------------
+
+    def grok_record(self, prompt_id="prompt-1", model="grok-model"):
+        values = {
+            "inputTokens": 100, "outputTokens": 20,
+            "cachedReadTokens": 30, "cacheCreationTokens": 4,
+            "reasoningTokens": 5, "totalTokens": 120, "modelCalls": 1,
+            "apiDurationMs": 1234,
+        }
+        usage = dict(values)
+        usage.update({
+            "modelUsage": {model: dict(values)}, "numTurns": 1,
+        })
+        return {
+            "timestamp": 1798018469,
+            "timestamp_us": 1798018469216420,
+            "method": "_x.ai/session/update",
+            "params": {"update": {
+                "prompt_id": prompt_id,
+                "sessionUpdate": "turn_completed",
+                "stop_reason": "stop", "usage": usage,
+            }},
+        }
+
+    def make_grok_session(self, root, cwd, session_id="grok-session",
+                          records=None):
+        session_dir = root / quote(cwd, safe="") / session_id
+        session_dir.mkdir(parents=True, exist_ok=True)
+        path = session_dir / "updates.jsonl"
+        records = [] if records is None else records
+        path.write_text("\n".join(json.dumps(record) for record in records) +
+                        ("\n" if records else ""))
+        return path
+
+    def test_copilot_flush_fields_and_idempotency(self):
+        db = self.tmp / "copilot.db"
+        self.make_copilot_db(db, [{
+            "session_id": "ses_copilot", "event_id": "event-1",
+            "agent_id": "agent-1", "model": "copilot-model",
+            "input_tokens": 100, "output_tokens": 20,
+            "cache_read_tokens": 30, "cache_write_tokens": 40,
+            "reasoning_tokens": 5, "duration_ms": 1234,
+            "time_to_first_token_ms": 56.7, "finish_reason": "stop",
+            "created_at": "2026-12-29T10:00:00Z",
+        }])
+        self.flush("copilot-cli", copilot_db=db)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["source"], "copilot-cli")
+        self.assertEqual(entry["session"], "ses_copilot")
+        self.assertEqual(entry["message"], "event-1")
+        self.assertEqual(entry["agent"], "agent-1")
+        self.assertEqual(entry["model"], "copilot-model")
+        self.assertEqual(entry["provider"], "unknown")
+        self.assertEqual(entry["tokens"], {
+            "input": 100, "output": 20, "cache_read": 30, "cache_write": 40,
+        })
+        self.assertEqual(entry["reasoning_tokens"], 5)
+        self.assertEqual(entry["duration_ms"], 1234)
+        self.assertEqual(entry["ttft_ms"], 56.7)
+        self.assertEqual(entry["status"], "stop")
+        self.assertEqual(entry["ts"], "2026-12-29T10:00:00Z")
+        self.flush("copilot-cli", copilot_db=db)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_copilot_watermarks_are_isolated_per_worktree(self):
+        db = self.tmp / "copilot.db"
+        other_worktree = (
+            self.ws / ".worktrees" / "proj" / "task-y" / "repo")
+        other_task = (
+            other_worktree / "sdlc" / "proj" / "tasks" / "task-y")
+        other_task.mkdir(parents=True)
+        self.make_copilot_db(db, [
+            {"session_id": "ses_y", "event_id": "event-y",
+             "cwd": str(other_worktree)},
+            {"session_id": "ses_x", "event_id": "event-x",
+             "cwd": str(self.worktree)},
+        ])
+        state_file = self.state_dir / "state.json"
+        self.flush("copilot-cli", copilot_db=db)
+
+        def flush_other():
+            return mds_metrics.main([
+                "flush", "--source", "copilot-cli", "--task", str(other_task),
+                "--worktree", str(other_worktree),
+                "--state-file", str(state_file), "--copilot-db", str(db),
+            ])
+
+        self.assertEqual(flush_other(), 0)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+        self.flush("copilot-cli", copilot_db=db)
+        flush_other()
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+        state = json.loads(state_file.read_text())
+        self.assertEqual(
+            len(state["copilot-cli"][str(db)]["worktrees"]), 2)
+
+    def test_grok_flush_partial_lines_and_idempotency(self):
+        sessions = self.tmp / "grok-sessions"
+        path = self.make_grok_session(sessions, str(self.worktree))
+        first = json.dumps(self.grok_record("prompt-1")) + "\n"
+        second = json.dumps(self.grok_record("prompt-2"))
+        split = len(second) // 2
+        path.write_text(first + second[:split])
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(len(self.entries()), 1)
+        with path.open("a") as fh:
+            fh.write(second[split:] + "\n")
+        self.flush("grok", grok_sessions=sessions)
+        entries = self.entries()
+        self.assertEqual(len(entries), 2)
+        entry = entries[0]
+        self.assertEqual(entry["source"], "grok")
+        self.assertEqual(entry["session"], "grok-session")
+        self.assertEqual(entry["message"], "prompt-1:grok-model")
+        self.assertEqual(entry["model"], "grok-model")
+        self.assertEqual(entry["tokens"], {
+            "input": 100, "output": 20, "cache_read": 30, "cache_write": 4,
+        })
+        self.assertEqual(entry["reasoning_tokens"], 5)
+        self.assertEqual(entry["duration_ms"], 1234)
+        self.assertEqual(entry["status"], "stop")
+        self.assertEqual(entry["granularity"], "turn")
+        self.assertEqual(entry["model_calls"], 1)
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_grok_per_model_turn_entries(self):
+        sessions = self.tmp / "grok-sessions"
+        record = self.grok_record()
+        model_usage = record["params"]["update"]["usage"]["modelUsage"]
+        other = dict(model_usage["grok-model"])
+        other["inputTokens"] = 50
+        other["outputTokens"] = 5
+        model_usage["other-model"] = other
+        self.make_grok_session(
+            sessions, str(self.worktree), records=[record])
+        self.flush("grok", grok_sessions=sessions)
+        entries = self.entries()
+        self.assertEqual(len(entries), 2)
+        self.assertEqual({entry["model"] for entry in entries},
+                         {"grok-model", "other-model"})
+        self.assertEqual(entries[0]["tokens"]["input"], 100)
+        self.assertEqual(entries[1]["tokens"]["input"], 50)
+
+    def test_grok_numeric_timestamp_string_is_normalized(self):
+        sessions = self.tmp / "grok-sessions"
+        record = self.grok_record()
+        record["timestamp"] = "1798018469"
+        record.pop("timestamp_us")
+        self.make_grok_session(sessions, str(self.worktree), records=[record])
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(self.entries()[0]["ts"],
+                         mds_metrics.epoch_to_iso(1798018469))
+
+    def test_grok_ignores_other_cwd(self):
+        sessions = self.tmp / "grok-sessions"
+        self.make_grok_session(sessions, "/elsewhere")
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(self.entries(), [])
+
+    # --- cursor -------------------------------------------------------------------
+
+    def make_cursor_db(self, path, conversations, metadata=None):
+        con = sqlite3.connect(path)
+        con.executescript("""
+            CREATE TABLE IF NOT EXISTS cursorDiskKV (key TEXT UNIQUE, value BLOB);
+            CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE, value BLOB);
+            CREATE TABLE IF NOT EXISTS composerHeaders (
+                composerId TEXT PRIMARY KEY, workspaceId TEXT,
+                createdAt INTEGER, lastUpdatedAt INTEGER, isArchived INTEGER,
+                isSubagent INTEGER, recency INTEGER, checkpointAt INTEGER,
+                subagentTypeName TEXT, value TEXT);
+        """)
+        for composer_id, data in conversations.items():
+            con.execute("INSERT OR REPLACE INTO cursorDiskKV VALUES (?, ?)",
+                        (f"composerData:{composer_id}", json.dumps(data)))
+            header = data.get("_header", {})
+            con.execute("""
+                INSERT OR REPLACE INTO composerHeaders
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                composer_id, header.get("workspaceId"),
+                header.get("createdAt"), header.get("lastUpdatedAt"),
+                header.get("isArchived"), header.get("isSubagent"),
+                header.get("recency"), header.get("checkpointAt"),
+                header.get("subagentTypeName"),
+                header.get("value", {})
+                if isinstance(header.get("value", {}), str)
+                else json.dumps(header.get("value", {})),
+            ))
+        if metadata is not None:
+            payload = metadata if isinstance(metadata, dict) else {
+                "entries": metadata}
+            con.execute("INSERT OR REPLACE INTO ItemTable VALUES (?, ?)",
+                        ("workspaceMetadata.entries", json.dumps(payload)))
+        con.commit()
+        con.close()
+
+    def test_cursor_estimated_snapshots_and_idempotency(self):
+        db = self.tmp / "cursor.db"
+        workspace_id = "workspace-task"
+        uri = {"fsPath": str(self.worktree)}
+        data = {
+            "contextTokensUsed": 1234, "contextTokenLimit": 8192,
+            "lastUpdatedAt": 1798018469000,
+            "workspaceIdentifier": {"id": workspace_id, "uri": uri},
+        }
+        self.make_cursor_db(db, {"composer-1": data})
+        self.flush("cursor", cursor_db=db)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["source"], "cursor")
+        self.assertEqual(entry["status"], "estimated")
+        self.assertEqual(entry["granularity"], "snapshot")
+        self.assertEqual(entry["tokens"], {
+            "input": 1234, "output": 0, "cache_read": 0, "cache_write": 0,
+        })
+        self.assertEqual(entry["context_token_limit"], 8192)
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(len(self.entries()), 1)
+
+        data["contextTokensUsed"] = 1500
+        data["lastUpdatedAt"] = 1798018470000
+        self.make_cursor_db(db, {"composer-1": data})
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(len(self.entries()), 2)
+        self.assertEqual(self.entries()[-1]["tokens"]["input"], 1500)
+
+    def test_cursor_volatile_fields_do_not_create_snapshots(self):
+        db = self.tmp / "cursor-volatile.db"
+        workspace_id = "workspace-task"
+        data = {
+            "contextTokensUsed": 1234, "contextTokenLimit": 8192,
+            "lastUpdatedAt": 1798018469000,
+            "conversationCheckpointLastUpdatedAt": 1798018470000,
+            "latestChatGenerationUUID": "generation-1",
+            "workspaceIdentifier": {"id": workspace_id},
+            "_header": {"workspaceId": workspace_id,
+                        "lastUpdatedAt": 1798018469000,
+                        "checkpointAt": 1798018470000},
+        }
+        metadata = [{
+            "workspaceId": workspace_id,
+            "folderUri": {"fsPath": str(self.worktree)},
+            "worktreeInfo": {"isWorktree": True},
+        }]
+        self.make_cursor_db(db, {"composer-1": data}, metadata=metadata)
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(len(self.entries()), 1)
+        message = self.entries()[0]["message"]
+
+        data["lastUpdatedAt"] = 1798018480000
+        data["conversationCheckpointLastUpdatedAt"] = 1798018481000
+        data["latestChatGenerationUUID"] = "generation-2"
+        data["_header"]["lastUpdatedAt"] = 1798018482000
+        data["_header"]["checkpointAt"] = 1798018483000
+        self.make_cursor_db(db, {"composer-1": data}, metadata=metadata)
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(self.entries()[0]["message"], message)
+
+        data["contextTokensUsed"] = 1500
+        self.make_cursor_db(db, {"composer-1": data}, metadata=metadata)
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_cursor_estimates_use_latest_and_peak_per_conversation(self):
+        def snapshot(session, message, ts, input_tokens):
+            return {
+                "v": 1, "source": "cursor", "session": session,
+                "message": message, "task": "task-x", "agent": "unknown",
+                "model": "unknown", "provider": "unknown",
+                "tokens": {"input": input_tokens, "output": 0,
+                           "cache_read": 0, "cache_write": 0},
+                "status": "estimated", "granularity": "snapshot", "ts": ts,
+            }
+
+        stats = mds_metrics._render_stats([
+            snapshot("a", "a1", "2026-12-29T10:00:00Z", 100),
+            snapshot("a", "a2", "2026-12-29T11:00:00Z", 300),
+            snapshot("a", "a3", "2026-12-29T12:00:00Z", 200),
+            snapshot("b", "b1", "2026-12-29T10:30:00Z", 50),
+        ])
+        estimated = stats["estimated"]
+        self.assertEqual(stats["calls"], 0)
+        self.assertEqual(estimated["snapshots"], 4)
+        self.assertEqual(estimated["conversations"], 2)
+        self.assertEqual(estimated["latest_input"], 250)
+        self.assertEqual(estimated["peak_input"], 350)
+        # The compatibility input field is peak occupancy, not the raw sum 650.
+        self.assertEqual(estimated["input"], 350)
+        self.assertEqual(estimated["by_source"]["cursor"]["latest_input"], 250)
+        self.assertEqual(estimated["by_source"]["cursor"]["peak_input"], 350)
+
+    def test_cursor_default_db_finds_wsl_windows_store(self):
+        import os
+        from unittest import mock
+
+        home = self.tmp / "home"
+        db = (self.tmp / "mnt" / "c" / "Users" / "dariu" / "AppData" /
+              "Roaming" / "Cursor" / "User" / "globalStorage" / "state.vscdb")
+        db.parent.mkdir(parents=True)
+        db.write_bytes(b"")
+        with mock.patch.dict(os.environ, {"CURSOR_STATE_DB": ""}):
+            selected = mds_metrics.default_cursor_db(
+                home=home, wsl_root=self.tmp / "mnt")
+        self.assertEqual(selected, db)
+
+    def test_cursor_skips_unattributable_and_nonworktree_workspaces(self):
+        db = self.tmp / "cursor.db"
+        self.make_cursor_db(db, {
+            "empty": {"contextTokensUsed": 10,
+                      "workspaceIdentifier": {"id": "empty-window"}},
+            "unknown": {"contextTokensUsed": 20,
+                        "workspaceIdentifier": {"id": "12345"}},
+            "other": {"contextTokensUsed": 30,
+                      "workspaceIdentifier": {
+                          "id": "other", "uri": {"fsPath": "/elsewhere"}}},
+        })
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(self.entries(), [])
+
+    def test_cursor_nonworktree_metadata_and_empty_window_are_conservative(self):
+        db = self.tmp / "cursor-conservative.db"
+        metadata = [
+            {"workspaceId": "not-a-worktree",
+             "folderUri": {"fsPath": str(self.worktree)},
+             "worktreeInfo": {"isWorktree": False}},
+            {"workspaceId": "workspace-task",
+             "folderUri": {"fsPath": str(self.worktree)},
+             "worktreeInfo": {"isWorktree": True}},
+        ]
+        self.make_cursor_db(db, {
+            "not-worktree": {
+                "contextTokensUsed": 10,
+                "workspaceIdentifier": {
+                    "id": "not-a-worktree",
+                    "uri": {"fsPath": str(self.worktree)},
+                },
+                "_header": {"workspaceId": "not-a-worktree"},
+            },
+            "stale-empty": {
+                "contextTokensUsed": 20,
+                "workspaceIdentifier": {"id": "empty-window"},
+                "_header": {"workspaceId": "workspace-task"},
+            },
+        }, metadata=metadata)
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(self.entries(), [])
+
+    def test_cursor_windows_uri_and_itemtable_attribution(self):
+        db = self.tmp / "cursor.db"
+        windows_worktree = "C:\\work\\project\\task-x\\repo"
+        local_worktree = "/mnt/c/work/project/task-x/repo"
+        self.assertEqual(
+            mds_metrics._cursor_uri_path({"fsPath": windows_worktree}),
+            local_worktree)
+        self.assertTrue(mds_metrics._cursor_path_matches(
+            windows_worktree, local_worktree))
+        self.assertTrue(mds_metrics._cursor_path_matches(
+            local_worktree, windows_worktree))
+        metadata = [{
+            "workspaceId": "workspace-task",
+            "folderUri": {"fsPath": str(self.worktree)},
+            "worktreeInfo": {"isWorktree": True},
+        }]
+        self.make_cursor_db(db, {
+            "composer-1": {
+                "contextTokensUsed": 50,
+                "_header": {"workspaceId": "workspace-task"},
+            },
+        }, metadata=metadata)
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_file_readers_have_worktree_scoped_offsets(self):
+        sessions = self.tmp / "grok-sessions"
+        other_worktree = (
+            self.ws / ".worktrees" / "proj" / "task-y" / "repo")
+        other_task = (
+            other_worktree / "sdlc" / "proj" / "tasks" / "task-y")
+        other_task.mkdir(parents=True)
+        self.make_grok_session(
+            sessions, str(self.worktree),
+            records=[self.grok_record("prompt-x")])
+        self.make_grok_session(
+            sessions, str(other_worktree), session_id="grok-other",
+            records=[self.grok_record("prompt-y")])
+        state_file = self.state_dir / "state.json"
+        self.flush("grok", grok_sessions=sessions)
+        rc = mds_metrics.main([
+            "flush", "--source", "grok", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--grok-sessions", str(sessions),
+        ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+        self.flush("grok", grok_sessions=sessions)
+        mds_metrics.main([
+            "flush", "--source", "grok", "--task", str(other_task),
+            "--worktree", str(other_worktree), "--state-file", str(state_file),
+            "--grok-sessions", str(sessions),
+        ])
+        self.assertEqual(len(self.entries()), 1)
+        self.assertEqual(len(self.read_task(other_task)), 1)
+
     # --- dedup + render ------------------------------------------------------------
+
+    def assert_legacy_empty_id_dedup(self, source, remove_native_id,
+                                     **extra):
+        self.flush(source, **extra)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        legacy = dict(entries[0])
+        legacy["message"] = ""
+        self.task_dir.joinpath("metrics.jsonl").write_text(
+            json.dumps(legacy) + "\n")
+        remove_native_id()
+        # Force the reader to revisit the native row without its task watermark.
+        self.state_dir.joinpath("state.json").unlink()
+        self.flush(source, **extra)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_opencode_legacy_empty_id_dedup(self):
+        db = self.tmp / "opencode.db"
+        self.make_opencode_db(db)
+
+        def remove_native_id():
+            con = sqlite3.connect(db)
+            con.execute("UPDATE message SET id = NULL")
+            con.commit()
+            con.close()
+
+        self.assert_legacy_empty_id_dedup(
+            "opencode", remove_native_id, opencode_db=db)
+
+    def test_omp_legacy_empty_id_dedup(self):
+        sessions = self.tmp / "omp-sessions"
+        path = sessions / "proj" / "2026-12-17_abc123.jsonl"
+        self.make_omp_session(path)
+
+        def remove_native_id():
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            records[2]["id"] = None
+            path.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+
+        self.assert_legacy_empty_id_dedup("omp", remove_native_id,
+                                          omp_sessions=sessions)
+
+    def test_claude_legacy_empty_id_dedup(self):
+        projects = self.tmp / "claude-projects"
+        self.make_claude_transcript(projects)
+        slug = str(self.worktree).replace("/", "-")
+        path = projects / slug / "sess-claude.jsonl"
+
+        def remove_native_id():
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            records[1]["message"]["id"] = None
+            records[1]["uuid"] = None
+            path.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+
+        self.assert_legacy_empty_id_dedup(
+            "claude-code", remove_native_id, claude_projects=projects)
 
     def test_dedup_by_message_id(self):
         db = self.tmp / "opencode.db"
@@ -359,6 +1044,65 @@ class MetricsTestCase(unittest.TestCase):
         self.assertIn("# Metrics — task-x", text)
         self.assertIn("60", text)  # input tokens total
         self.assertIn("test-model", text)
+
+    def test_render_separates_estimated_snapshots(self):
+        self.task_dir.joinpath("metrics.jsonl").write_text(
+            json.dumps({
+                "v": 1, "source": "opencode", "session": "ses", "message": "m1",
+                "task": "task-x", "model": "actual", "provider": "p",
+                "agent": "main", "tokens": {"input": 100, "output": 10},
+            }) + "\n" + json.dumps({
+                "v": 1, "source": "cursor", "session": "composer", "message": "c1",
+                "task": "task-x", "model": "unknown", "provider": "unknown",
+                "agent": "unknown", "status": "estimated",
+                "granularity": "snapshot",
+                "tokens": {"input": 5000, "output": 0},
+            }) + "\n")
+        mds_metrics.main(["render", "--task", str(self.task_dir)])
+        text = (self.task_dir / "metrics.md").read_text()
+        self.assertIn("Estimated snapshots (not included in totals)", text)
+        self.assertIn("5,000", text)
+        stats = mds_metrics._render_stats([
+            json.loads(line) for line in
+            (self.task_dir / "metrics.jsonl").read_text().splitlines()
+        ])
+        self.assertEqual(stats["calls"], 1)
+        self.assertEqual(stats["input"], 100)
+        self.assertEqual(stats["estimated"]["calls"], 1)
+        self.assertEqual(stats["estimated"]["input"], 5000)
+
+    def test_summary_includes_models_and_estimates(self):
+        import io
+        from contextlib import redirect_stdout
+        self.task_dir.joinpath("metrics.jsonl").write_text(
+            json.dumps({
+                "v": 1, "source": "opencode", "session": "ses", "message": "m1",
+                "task": "task-x", "model": "actual", "provider": "p",
+                "agent": "main", "tokens": {"input": 100, "output": 10},
+            }) + "\n" + json.dumps({
+                "v": 1, "source": "cursor", "session": "composer", "message": "c1",
+                "task": "task-x", "model": "unknown", "provider": "unknown",
+                "agent": "unknown", "status": "estimated",
+                "granularity": "snapshot",
+                "tokens": {"input": 5000, "output": 0},
+            }) + "\n")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            rc = mds_metrics.main(["summary", "--task", str(self.task_dir)])
+        self.assertEqual(rc, 0)
+        summary = output.getvalue()
+        self.assertIn("1 actual calls", summary)
+        self.assertIn("actual (p): 100 in / 10 out", summary)
+        self.assertIn("1 estimated snapshot(s) excluded", summary)
+
+    def test_summary_without_metrics_is_nonblocking(self):
+        import io
+        from contextlib import redirect_stdout
+        output = io.StringIO()
+        with redirect_stdout(output):
+            rc = mds_metrics.main(["summary", "--task", str(self.task_dir)])
+        self.assertEqual(rc, 0)
+        self.assertIn("no metrics captured", output.getvalue())
 
     def test_flush_json_flag_after_subcommand(self):
         import io
@@ -386,6 +1130,57 @@ class MetricsTestCase(unittest.TestCase):
         task.mkdir(parents=True)
         shutil.copy(self.task_dir / "metrics.jsonl", task / "metrics.jsonl")
         mds_metrics.main(["rollup", "--repo", str(repo)])
+
+    def test_doctor_discovers_legacy_flat_metrics(self):
+        import io
+        from contextlib import redirect_stdout
+
+        workspace = self.tmp / "doctor-ws"
+        (workspace / ".mds-harness").mkdir(parents=True)
+        task = (workspace / ".worktrees" / "proj" / "task-x" / "sdlc" /
+                "proj" / "tasks" / "task-x")
+        task.mkdir(parents=True)
+        metrics = task / "metrics.jsonl"
+        metrics.write_text(json.dumps({
+            "source": "opencode", "ts": "2026-12-29T10:00:00Z",
+        }) + "\n")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            rc = mds_metrics.main([
+                "doctor", "--workspace", str(workspace), "--json",
+            ])
+        self.assertEqual(rc, 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["captured_total"], 1)
+        self.assertIn(str(metrics), report["captured"])
+
+    def test_rollup_keys_include_project_to_avoid_task_collisions(self):
+        import io
+        from contextlib import redirect_stdout
+
+        repo = self.tmp / "rollup-collisions"
+        for project in ("proj-a", "proj-b"):
+            task = repo / "sdlc" / project / "tasks" / "shared"
+            task.mkdir(parents=True)
+            (task / "metrics.jsonl").write_text(json.dumps({
+                "v": 1, "source": "opencode", "task": "shared",
+                "session": project, "message": "message-1", "agent": "main",
+                "model": "model", "provider": "provider",
+                "tokens": {"input": 10, "output": 2},
+            }) + "\n")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            rc = mds_metrics.main([
+                "rollup", "--repo", str(repo), "--json",
+            ])
+        self.assertEqual(rc, 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(set(report["by_task"]),
+                         {"proj-a/shared", "proj-b/shared"})
+        self.assertEqual(report["by_task"]["proj-a/shared"], 1)
+        self.assertEqual(report["by_task"]["proj-b/shared"], 1)
+        self.assertEqual(report["calls"], 2)
+        self.assertEqual(report["input"], 20)
 
 
 if __name__ == "__main__":

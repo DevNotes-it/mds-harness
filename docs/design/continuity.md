@@ -52,8 +52,11 @@ table. Fixture tests and GitHub Actions checks are included on the branch. See
 
 - **Per-ADE agent-file generator (4a-gen)** — model/effort config + tiers;
   deferred until the flow proves out (`.memory/implementation-plan.md` → Phase 4).
-- **Metrics follow-ups** — cursor reader, grok/copilot-cli readers, task-close
-  integration, and the `mds_metrics.py` file split remain pending.
+- **Metrics follow-ups** — copilot-cli and grok TUI readers plus Cursor
+  estimate-only capture are implemented with fixture coverage, including
+  late-attribution, stable-snapshot, latest/peak, and cross-task regressions;
+  live task attribution, grok headless, VS Code Copilot Chat, and the
+  `mds_metrics.py` file split remain follow-ups.
 - **Worktree convention** — ADR 0004 and its task artifacts are being handled in
   separate `worktree-convention` PRs; do not mix them into PR #5.
 - **`/mds-recap` command** — session recap (design questions in the backlog

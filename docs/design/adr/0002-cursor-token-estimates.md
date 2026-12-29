@@ -37,18 +37,32 @@ signal per task** — the best cursor offers. Record it in the task's
 cache at zero, `status = "estimated"`. Reports label it an estimate, never
 billing-grade.
 
-## Decided handling (implementation pending)
+## Implemented handling (fixture-tested; live attribution pending)
 
 - A cursor reader reads cursor's `state.vscdb` (`cursorDiskKV` →
   `composerData:<id>` → `contextTokensUsed`) for conversations whose workspace
   folder maps to a task worktree (`.worktrees/<project>/<task>/<repo>`).
-- Each matching conversation contributes one estimated entry:
+  `ItemTable.workspaceMetadata.entries` and `composerHeaders` supply workspace
+  attribution; Windows and WSL URI forms are normalized.
+- Each matching conversation contributes estimated snapshot entries:
   `source=cursor`, `tokens.input=contextTokensUsed`, `tokens.output=0`,
-  `tokens.cache_read=0`, `tokens.cache_write=0`, `status="estimated"`.
-- Trigger: a cursor `stop` hook (fires after each agent response) invokes
-  `flush --source cursor`; also runnable on demand.
-- **Not yet implemented** — this ADR records the decision; the reader lands in
-  the metrics tool as a follow-up.
+  `tokens.cache_read=0`, `tokens.cache_write=0`, `status="estimated"`, and
+  `granularity="snapshot"`.
+- Snapshot IDs use the occupancy, context limit, and optional prompt breakdown.
+  Timestamps, header recency/checkpoint fields, and generation UUIDs are excluded
+  because they can change without a new occupancy estimate. Repeated flushes are
+  deduplicated by source/session/message.
+- Reports retain the raw snapshots but summarize each conversation by its latest
+  and peak occupancy. Cumulative snapshots are never added together as token
+  usage; actual totals remain separate.
+- Capture is on demand with `flush --source cursor`; no Cursor Stop hook is
+  shipped in this phase. The default reader checks the Linux location, native
+  Windows location, and WSL `/mnt/...` Windows installations; `CURSOR_STATE_DB`
+  or `--cursor-db` can explicitly select a store.
+- Attribution is conservative: `empty-window`, unknown workspaces, and metadata
+  explicitly marked as non-worktrees do not establish a task. Live task
+  attribution remains unverified because the inspected token-bearing conversation
+  was `empty-window` and other records lacked a usable task mapping.
 
 ## Limitations
 
@@ -56,13 +70,16 @@ billing-grade.
   context occupancy, not the API's token usage.
 - **Input/prompt side only** — no output tokens, no cache breakdown, no cost.
 - **Cumulative** — occupancy grows to the limit, then resets on compaction; it
-  is not a per-call delta.
+  is not a per-call delta. Latest/peak summaries describe occupancy, not a
+  token total, and raw snapshots must not be summed.
 - **Attribution is workspace-dependent** — a conversation is attributed to a
   task only when cursor is opened in that task's worktree. Conversations in
   `empty-window` or other folders have **no task attribution** (verified: the
   test conversation was `empty-window`).
 - **Data location** — cursor's `state.vscdb` is Windows-side for this install
-  (`/mnt/c/…/Cursor/User/…`); the tool reads it via that path.
+  (`/mnt/c/…/Cursor/User/…`). The reader auto-discovers that WSL location, but
+  `CURSOR_STATE_DB` or `flush --cursor-db` remains available for nonstandard
+  paths.
 
 ## Options considered
 
