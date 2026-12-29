@@ -77,6 +77,19 @@ The requested automation does not override the repository safety rule: a push or
 PR creation still requires the developer's explicit approval. The start flow must
 obtain that approval before performing remote operations.
 
+### Repository and PR index
+
+Each task definition must include a repository index covering the team harness
+repository and every project repository added to the task. For each entry, record
+the repository URL, local worktree path, branch name, and PR/MR number or URL. A
+repository without commits has no PR/MR yet; record that explicitly and add the
+PR/MR after its first commit.
+
+Update the index when a repository, branch, or PR/MR changes state. On resume,
+use it to identify which repositories and branches to clone or recreate. On
+close/archive, use it to verify that every PR/MR is closed and every related
+worktree has been removed.
+
 ### PR-driven resume
 
 `/mds-resume-work` will use open draft and ready PRs/MRs as the index of
