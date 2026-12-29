@@ -127,15 +127,16 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 - [x] Serves the self-improvement "contribute upstream" path — the `self-improvement` skill's outcome now runs `/mds-contribute`.
 - [x] Docs: `docs/commands.md` section + README + `docs/README.md` index; `docs/design/continuity.md` refreshed to the current state.
 
-## Phase 8 — Metrics + usage tracking ✅ COMPLETE (2026-12-18)
+## Phase 8 — Metrics + usage tracking (PR #5 open)
 
-**Status:** implemented + merged (`feat/per-task-metrics`). **Tokens only —
-the price table was skipped by developer decision (2026-12-17); no cost
-computation.** Per-ADE trigger capture (opencode, omp, claude-code) → shared
-Python tool → committed `metrics.jsonl` per task + rendered `metrics.md`.
+**Status:** core implemented on `feat/per-task-metrics` (PR #5, open; not
+merged). **Tokens only — the price table was skipped by developer decision
+(2026-12-17); no cost computation.** Per-ADE trigger capture (opencode, omp,
+claude-code) → shared Python tool → per-task `metrics.jsonl` + optional rendered
+`metrics.md`.
 
 **The 2026-12-14 deferral is superseded.** Its grounding analysis was resolved
-by the shipped design:
+by the current design:
 
 1. *"The PRD excludes hooks by default"* → the PRD now blesses per-ADE
    metrics-capture triggers as the one exception (Phase 8).
@@ -147,26 +148,29 @@ by the shipped design:
    surveyed; opencode/omp/claude-code captured per message; copilot-cli
    session totals deferred; cursor = estimated via context-window occupancy (ADR 0002, pending); vscode = gap (reported in docs).
 
-**What shipped:**
+**Current branch contents:**
 
 - [x] Per-call schema (tokens only): `tokens{input,output,cache_read,cache_write}`,
       `model`, `provider`, `agent`, `task`, `session`, `message`, `ts`;
       optional `reasoning_tokens`, `duration_ms`, `ttft_ms`, `status`.
-- [x] `metrics.jsonl` (append-only) + `metrics.md` per task dir; watermarks +
-      message-id dedup; state gitignored.
+- [x] `metrics.jsonl` (append-only) per task dir + optional rendered `metrics.md`;
+      watermarks + message-id dedup; state gitignored.
 - [x] Triggers: opencode plugin (message events), omp extension
       (`assistant_message`/`turn_end`), claude-code `Stop` hook (`--auto`).
       `triggers/` is a managed path; `mds_customize.py` materializes per ADE
       selection.
 - [x] Python tool (ADR 0001): `.agents/tools/metrics/mds_metrics.py` —
-      `flush`/`render`/`doctor`/`rollup`; 12 tests.
+      `flush`/`render`/`doctor`/`rollup`; fixture tests + GitHub Actions workflow.
+- [x] Task/worktree-scoped opencode watermarks + regression test; legacy
+      database-global watermarks are ignored during the transition.
 - [x] `docs/metrics.md` (lifecycle: install → run → store) + index.
 - [x] vscode/copilot-cli gaps + cursor estimated-capture handling (ADR 0002)
       reported in `docs/metrics.md`.
 
 **Deviations from the original subtasks:** `metrics.jsonl` (JSONL, not `.json`
 — crash-safe + concurrent-ADE-safe); no cost / price table (tokens only);
-`rollup` is the CI aggregation entry point.
+`rollup` remains the aggregation command, while CI runs fixture suites rather
+than live ADE data.
 
 ## Merge gate — DONE (2026-12-14)
 

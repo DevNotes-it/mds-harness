@@ -1,8 +1,9 @@
 # Metrics + cost tracking
 
-Per-task LLM usage metrics: captured in the background as you work, committed
-with the task, aggregatable by CI. **Tokens only — no cost computation** (no
-price table is shipped; compute costs downstream if you need them).
+Per-task LLM usage metrics: captured in the background as you work and committed
+with the task. **Tokens only — no cost computation** (no price table is shipped;
+compute costs downstream if you need them). CI runs fixture tests; live rollup
+is run against a checkout containing task artifacts.
 
 ## Lifecycle: install → run → store
 
@@ -22,10 +23,11 @@ update with `/mds-update`). The install **Default setup** step
 | `claude-code` | `~/.claude/settings.json` Stop hook |
 
 `vscode` and `copilot-cli` get no trigger (gaps — see *Graceful degradation*).
-`cursor` gets a coarse **estimated** capture (context-window occupancy, not
-per-call tokens — [ADR 0002](design/adr/0002-cursor-token-estimates.md),
-implementation pending). Change the ADE selection in `.mds-user-config.yaml`,
-then re-run Default setup (or `/mds-update`) to add or remove triggers.
+`cursor` has a coarse **estimated** capture design (context-window occupancy,
+not per-call tokens — [ADR 0002](design/adr/0002-cursor-token-estimates.md));
+its reader is implementation-pending. Change the ADE selection in
+`.mds-user-config.yaml`, then re-run Default setup (or `/mds-update`) to add or
+remove triggers.
 
 ### 2. Run — when they execute
 
@@ -66,12 +68,15 @@ native usage store **read-only** — no interception, no daemon. Per ADE:
 | omp | `~/.omp/agent/sessions/**/*.jsonl` (or `omp stats -j`) | assistant `message.usage {input, output, cacheRead, cacheWrite, totalTokens}`, `model`, `provider`/`api` | ✅ yes |
 | claude-code | `~/.claude/projects/<slug>/*.jsonl` (transcripts) | assistant `message.usage {input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens}`, `output_tokens_details.thinking_tokens`, `model` | ✅ yes |
 | cursor | `state.vscdb` → `cursorDiskKV` → `composerData:<id>` → `contextTokensUsed` | context-window occupancy only (estimated, input/prompt side, cumulative) — no per-call tokens, no model split | ❌ estimate only (ADR 0002) |
-| copilot-cli | `~/.copilot/session-state/<id>/events.jsonl` → `session.shutdown` | per-session × model totals (input/output/cache/reasoning) | ✅ yes — deferred |
+| copilot-cli | not implemented | ADR 0003 records the native SQLite reader design; no capture yet | — |
 | vscode | none — the stable extension API exposes no token usage | — | ❌ gap |
 
-Reads are incremental (watermarks + message-id dedup); `doctor` detects silent
-breakage. opencode / omp / claude-code give true per-call tokens; cursor gives
-a coarse occupancy estimate; copilot-cli is deferred; vscode is a gap.
+Reads are incremental (watermarks + message-id dedup). opencode watermarks are
+scoped by database and task worktree; legacy database-global watermarks are
+ignored after upgrade, while existing message IDs prevent duplicate entries.
+`doctor` reports store/trigger presence and capture counts, but does not prove
+end-to-end capture. opencode / omp / claude-code give true per-call tokens;
+cursor is ADR-only; the copilot-cli reader is pending; vscode is a gap.
 
 ## Data format
 
@@ -95,8 +100,25 @@ T=.mds-harness/.agents/tools/metrics/mds_metrics.py
 python3 $T flush --source opencode --auto   # capture now (triggers do this automatically)
 python3 $T render --task <task-dir>         # metrics.jsonl -> metrics.md
 python3 $T doctor                           # capture health + trigger presence
-python3 $T rollup [--out report.md]         # aggregate all tasks (CI entry point)
+python3 $T rollup --repo <team-harness-checkout> [--out report.md]
 ```
+
+`rollup` scans `<repo>/sdlc/*/tasks/*/metrics.jsonl`; point `--repo` at the
+checkout containing the task artifacts.
+
+## Automated verification
+
+The metrics branch includes fixture-only GitHub Actions checks in
+`.github/workflows/metrics.yml`. They run locally with:
+
+```sh
+python3 .agents/tools/metrics/mds_metrics_test.py
+python3 .agents/tools/customize/mds_customize_test.py
+```
+
+The fixtures cover reader attribution, deduplication, task-scoped opencode
+watermarks, partial lines, rendering, rollup, and trigger materialization. Live
+ADE stores are intentionally not used by CI.
 
 ## Task-close token summary (plan)
 
@@ -130,7 +152,7 @@ yet wired). Tracked in `.memory/implementation-plan.md`.
 | --- | --- |
 | vscode | editor host — capture follows the agent inside it. Claude Code via the VS Code extension (WSL remote) → covered by the claude-code reader + Stop hook. Copilot Chat → **gap** when installed: the stable extension API exposes no token usage; the OTel export (`gen_ai.usage.*`) is the sanctioned path and is not wired. Windows-native claude-code transcripts (outside WSL) are not read (v1). |
 | cursor | **estimated only** — verified against live cursor data: hooks carry no tokens, per-bubble `tokenCount.inputTokens/outputTokens` = 0, no `cost`, `usageData` empty. The only signal is `contextTokensUsed` (context-window occupancy — estimated, input/prompt side, cumulative). Handled by recording it as a coarse per-task estimate (`status="estimated"`, input side only) — see [ADR 0002](design/adr/0002-cursor-token-estimates.md). Implementation pending. Attribution requires cursor opened in the task worktree; `empty-window` conversations have no task. |
-| copilot-cli | not captured — session×model totals in `events.jsonl`; deferred |
+| copilot-cli | not captured — ADR 0003 records the native SQLite reader design; implementation pending |
 
 ## Limits
 

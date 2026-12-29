@@ -1,7 +1,7 @@
 # MDS Harness — requirements for main (merged as v1.0.0)
 
 Captured: 2026-07-17, from conversation with Dariusz.
-Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). **Phase 8 (metrics + usage tracking) implemented 2026-12-18** — tokens only (price table skipped), per-ADE trigger capture; see §15.
+Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). Phase 8 core metrics capture is on `feat/per-task-metrics` (PR #5, open; not merged) — tokens only, per-ADE trigger capture; see §15.
 
 ## Main rules (govern everything)
 
@@ -256,6 +256,10 @@ repositories:
 
 ## 15. Metrics + usage tracking (Phase 8)
 
+**Current status (2026-12-29):** the core is implemented on PR #5, which is open
+and not merged. Fixture tests and a GitHub Actions workflow are on the branch;
+live ADE stores are not used by CI.
+
 Per-task LLM usage capture. Decisions (2026-12-17/18):
 
 - **Tokens only — no price table.** Cost computation was skipped by developer
@@ -267,6 +271,10 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   (`.agents/tools/metrics/mds_metrics.py`) that reads each ADE's native usage
   store (read-only) and appends to the task's committed `metrics.jsonl`.
   Triggers re-check the tool path per event — no restart needed after merge.
+- **Verification:** fixture tests cover reader attribution, deduplication,
+  task-scoped opencode watermarks, partial lines, rendering, rollup, and trigger
+  materialization. Legacy database-global opencode watermarks are ignored during
+  the transition; existing message IDs prevent duplicate entries.
 - **Per task dir.** `metrics.jsonl` (append-only; JSONL not `.json` —
   crash-safe + concurrent-ADE-safe) + rendered `metrics.md`, committed in the
   task's `sdlc/` dir. Attribution via the worktree convention
@@ -311,4 +319,4 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-18): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`); Phase 8 (metrics + usage tracking) implemented 2026-12-18. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: backlog (worktree-convention docs, `/mds-recap`).
+- Current repo state (2026-12-29): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: finish PR #5 review; remaining metrics readers and task-close integration stay in this branch's backlog.

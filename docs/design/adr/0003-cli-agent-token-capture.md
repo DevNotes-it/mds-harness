@@ -133,12 +133,13 @@ to tasks via the worktree convention; it remains the path to use.
 
 ## Consequences
 
-- All three are **readers** (read persisted stores + attribute via `cwd`),
+- The designs are **readers** (read persisted stores + attribute via `cwd`),
   like claude-code — no triggers, no daemon, no receiver.
-- grok CLI TUI capture is per-turn; headless capture is per-round. Both are
-  recorded; reports label the granularity.
+- grok CLI TUI capture is per-turn; headless capture is per-round. If
+  implemented, reports will label the granularity.
 - claude-code uses the existing `read_claude` transcript reader (PR #5); a
   per-turn Stop-hook logger is **not** added (it undercounts and is
   orphaned).
-- Integration: grok + copilot-cli readers land in `mds_metrics.py` (PR #5) as
-  `--source grok` and `--source copilot-cli`.
+- **Integration status:** only claude-code is implemented in `mds_metrics.py`.
+  The grok + copilot-cli readers remain pending; they are not yet available as
+  `--source grok` or `--source copilot-cli`.

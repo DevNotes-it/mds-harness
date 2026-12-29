@@ -5,9 +5,9 @@ It captures the current state and next steps. The living checklist stays in
 `.memory/`; this doc points to it.
 
 **Branch:** `main` is canonical. Phases 0–7 shipped as **v1.0.0** (merged via PR #1,
-merge commit `bb9452f`; previous version archived as `v0.1.0`). **Phase 8
-(metrics + usage tracking) implemented 2026-12-18** — tokens only (price table
-skipped), per-ADE trigger capture.
+merge commit `bb9452f`; previous version archived as `v0.1.0`). Phase 8 core
+metrics capture is on `feat/per-task-metrics` (PR #5, open; not merged) — tokens
+only, with no price table.
 
 ## How to resume
 
@@ -42,20 +42,20 @@ skipped), per-ADE trigger capture.
 
 ## Next steps
 
-**Phase 8 (metrics + usage tracking) is COMPLETE** (2026-12-18) — per-task
-token capture via per-ADE triggers (opencode, omp, claude-code) → shared tool →
-committed `metrics.jsonl` + `metrics.md`. Tokens only (price table skipped by
-developer decision). The 2026-12-14 deferral is superseded; see
+**Phase 8 status:** core per-task token capture via per-ADE triggers
+(opencode, omp, claude-code) → shared tool → `metrics.jsonl` + rendered
+`metrics.md` is implemented on PR #5, which remains open. Tokens only; no price
+table. Fixture tests and GitHub Actions checks are included on the branch. See
 `.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
 
 **Remaining backlog (resume pointers):**
 
 - **Per-ADE agent-file generator (4a-gen)** — model/effort config + tiers;
   deferred until the flow proves out (`.memory/implementation-plan.md` → Phase 4).
-- **Worktree-convention docs** — the metrics triggers + `mds_metrics.py --auto`
-  use the workspace-root `.worktrees/<project>/<task>/<repo>` convention; the
-  flow/command docs still describe the old in-repo `.worktrees/<ticket>-<slug>`
-  layout and should be reconciled.
+- **Metrics follow-ups** — cursor reader, grok/copilot-cli readers, task-close
+  integration, and the `mds_metrics.py` file split remain pending.
+- **Worktree convention** — ADR 0004 and its task artifacts are being handled in
+  separate `worktree-convention` PRs; do not mix them into PR #5.
 - **`/mds-recap` command** — session recap (design questions in the backlog
   item).
 
