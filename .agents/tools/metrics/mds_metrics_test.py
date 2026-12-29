@@ -735,6 +735,39 @@ class MetricsTestCase(unittest.TestCase):
         self.flush("grok", grok_sessions=sessions)
         self.assertEqual(self.entries(), [])
 
+    def test_grok_headless_turn_completed_is_captured(self):
+        sessions = self.tmp / "grok-sessions"
+        path = self.make_grok_session(
+            sessions, str(self.worktree), session_id="grok-headless",
+            records=[self.grok_record("prompt-headless")])
+        (path.parent / "summary.json").write_text(json.dumps({
+            "info": {"cwd": str(self.worktree)},
+            "session_kind": "headless",
+        }))
+        self.flush("grok", grok_sessions=sessions)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["session"], "grok-headless")
+        self.assertEqual(entry["message"], "prompt-headless:grok-model")
+        self.assertEqual(entry["tokens"]["input"], 100)
+        self.assertEqual(entry["tokens"]["output"], 20)
+        self.assertEqual(entry["granularity"], "turn")
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_grok_headless_parent_cwd_is_not_guessed(self):
+        sessions = self.tmp / "grok-sessions"
+        path = self.make_grok_session(
+            sessions, str(self.ws), session_id="grok-parent",
+            records=[self.grok_record("prompt-parent")])
+        (path.parent / "summary.json").write_text(json.dumps({
+            "info": {"cwd": str(self.ws)},
+            "session_kind": "headless",
+        }))
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(self.entries(), [])
+
     # --- cursor -------------------------------------------------------------------
 
     def make_cursor_db(self, path, conversations, metadata=None):

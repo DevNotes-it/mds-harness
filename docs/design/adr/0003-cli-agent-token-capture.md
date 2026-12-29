@@ -13,8 +13,9 @@ The metrics feature captures per-task LLM token usage. Three CLI agents need
 support: **grok CLI** (`grok`, data in `~/.grok/`), **copilot-cli**
 (`copilot`, data in `~/.copilot/`), and **claude-code** (`claude`, data in
 `~/.claude/`). The readers use persisted data where it is available; no daemon,
-receiver, or model inference is involved. grok headless persistence remains a
-separate verification question.
+receiver, or model inference is involved. grok TUI and headless sessions both
+persist `turn_completed` usage in `updates.jsonl`; the reader attributes only
+sessions whose native `cwd` matches the requested task worktree.
 
 ## Decision
 
@@ -54,12 +55,13 @@ emits `type:"metric"` records `gen_ai.client.inference.usage.*` with
     `turnCount`, `primaryModelId`, `modelUsage` (per-model breakdown).
   - `updates.jsonl` — append-only `turn_completed` lines carrying per-turn
     `usage`; per-model `modelCalls` is preserved as optional `model_calls`.
-- **Headless — not implemented** — `grok -p --output-format streaming-json`
-  emits `type:usage` lines (`input_tokens`, `output_tokens`,
-  `cache_read_input_tokens`, `cache_creation_input_tokens`,
-  `reasoning_tokens`) on the stream. No persisted headless usage store was
-  found, so this ADR does not claim a headless reader.
-Attribution: `cwd` encoded in the session directory path.
+- **Headless — implemented and fixture-tested** — persisted `updates.jsonl`
+  contains the same `turn_completed` records and per-model `usage.modelUsage`
+  used by the TUI reader. `summary.json` identifies headless sessions, but is
+  not required for usage parsing. The stream-only `type:usage` records are not
+  a source for this reader. Attribution uses the `cwd` encoded in the session
+  directory path; a session whose `cwd` is only a parent workspace is not
+  guessed into a nested task worktree.
 
 ## Rejected: Claude Code per-turn Stop-hook logger (`~/.claude/hooks/log-metrics.sh`)
 
@@ -103,13 +105,14 @@ to tasks via the worktree convention; it remains the path to use.
 | claude-code | per model call | transcript `message.usage` (deduped by message id) |
 | copilot-cli | per model call | `assistant_usage_events` |
 | grok CLI (TUI) | per user turn | `usage.json` / `updates.jsonl` |
-| grok CLI (headless) | not implemented; stream-only observation, no persisted reader verified |
+| grok CLI (headless) | per user turn | persisted `updates.jsonl` `turn_completed` / `usage.modelUsage` |
 
 ## Limitations
 
-- **grok CLI TUI**: per-turn totals only in `usage.json` / `updates.jsonl`;
-  per-round counts are headless `streaming-json` only. No setting enables the
-  per-round stream in a TUI session.
+- **grok CLI TUI and headless**: persisted per-turn totals only in
+  `updates.jsonl`; per-round counts are available only through the
+  `streaming-json` stream. No setting enables the per-round stream in a TUI
+  session.
 - **grok CLI**: `grok usage` reports plan/billing usage, **not** session
   tokens; Stop hooks receive no token counts; `events.jsonl` marks rounds
   (`loop_started` / `first_token`) without token counts.
@@ -135,19 +138,25 @@ to tasks via the worktree convention; it remains the path to use.
 - grok CLI headless `streaming-json`: `type:usage` lines with
   `input_tokens` / `output_tokens` / `cache_read_input_tokens` /
   `reasoning_tokens` per model round.
+- grok CLI headless persistence: a live session's `updates.jsonl`
+  `turn_completed` record agreed with `usage.json` (input=16338, output=403,
+  cache-read=8576, reasoning=400, one model call). Synthetic fixtures cover
+  task-worktree attribution, repeat-flush deduplication, and rejection of a
+  parent-workspace `cwd`; they do not prove attribution for that live session.
 
 ## Consequences
 
 - The designs are **readers** (read persisted stores + attribute via `cwd`),
   like claude-code — no triggers, no daemon, no receiver.
-- grok CLI TUI capture is per-turn and labelled accordingly. Headless capture
-  is not implemented because no persisted usage source was verified.
+- grok CLI TUI and headless capture are per-turn and labelled accordingly.
+  Headless capture reads persisted `turn_completed` updates, not the optional
+  streaming-only usage event; task attribution remains cwd-based.
 - claude-code uses the existing `read_claude` transcript reader (PR #5); a
   per-turn Stop-hook logger is **not** added (it undercounts and is
   orphaned).
-- **Integration status (2026-12-29):** claude-code, copilot-cli, and grok TUI
-  readers are implemented in `mds_metrics.py` and covered by synthetic fixtures.
-  copilot-cli uses per-worktree SQLite rowid watermarks; grok uses per-worktree
-  file offsets and per-model `turn_completed` entries. Fixture success does not
-  establish live task attribution. grok headless and VS Code Copilot Chat remain
-  unwired.
+- **Integration status (2026-12-29):** claude-code, copilot-cli, and grok
+  TUI/headless readers are implemented in `mds_metrics.py` and covered by
+  synthetic fixtures. copilot-cli uses per-worktree SQLite rowid watermarks;
+  grok uses per-worktree file offsets and per-model `turn_completed` entries.
+  Fixture success does not establish live task attribution. VS Code Copilot
+  Chat remains unwired.

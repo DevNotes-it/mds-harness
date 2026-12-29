@@ -284,11 +284,12 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   `.worktrees/<project>/<task>/<repo>`; sessions outside task worktrees are
   not captured.
 - **ADE coverage:** opencode / omp / claude-code = per message; copilot-cli =
-  per-request SQLite reader (fixture-tested); grok TUI = per-turn reader
-  (fixture-tested); cursor = **estimated** via context-window occupancy
-  (`contextTokensUsed` — input/prompt side, cumulative; no per-message tokens;
-  ADR 0002); vscode = gap (Copilot Chat stable API exposes no token usage; the
-  OTel path is not wired). Gaps + limits are reported in `docs/metrics.md`.
+  per-request SQLite reader (fixture-tested); grok TUI and headless = per-turn
+  `turn_completed` reader (fixture-tested); cursor = **estimated** via
+  context-window occupancy (`contextTokensUsed` — input/prompt side,
+  cumulative; no per-message tokens; ADR 0002); vscode = gap (Copilot Chat
+  stable API exposes no token usage; the OTel path is not wired). Gaps + limits
+  are reported in `docs/metrics.md`.
 - **PRD:** the "hook configs by default" exclusion now blesses per-ADE
   metrics-capture triggers as the one exception.
 
@@ -322,4 +323,4 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-29): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: finish PR #5 review; remaining metrics readers and task-close integration stay in this branch's backlog.
+- Current repo state (2026-12-29): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). PR #5 review is complete and the branch is pushed; remaining metrics readers and live attribution checks stay in this branch's backlog.

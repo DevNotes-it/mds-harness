@@ -132,8 +132,8 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 **Status:** implemented on `feat/per-task-metrics` (PR #5, open; not merged).
 **Tokens only — the price table was skipped by developer decision (2026-12-17);
 no cost computation.** Trigger capture (opencode, omp, claude-code) and
-on-demand native readers (copilot-cli, grok TUI, Cursor estimates) → shared
-Python tool → per-task `metrics.jsonl` + rendered `metrics.md` + compact
+on-demand native readers (copilot-cli, grok TUI/headless, Cursor estimates) →
+shared Python tool → per-task `metrics.jsonl` + rendered `metrics.md` + compact
 `summary`. Local fixture gates pass; live task attribution remains a
 verification follow-up for the on-demand readers.
 
@@ -148,8 +148,8 @@ by the current design:
    interception, no daemon.
 3. *"Per-ADE capture is a research spike"* → the spike is done: 6 ADEs
    surveyed; opencode/omp/claude-code captured per message; copilot-cli and
-   grok TUI have fixture-tested native readers; cursor = estimated via
-   context-window occupancy (ADR 0002); vscode = gap (reported in docs).
+   grok TUI/headless have fixture-tested native readers; cursor = estimated
+   via context-window occupancy (ADR 0002); vscode = gap (reported in docs).
 
 **Current branch contents:**
 
@@ -168,9 +168,10 @@ by the current design:
 - [x] Task/worktree-scoped database watermarks and JSONL file offsets;
       legacy database-global watermarks are ignored during transition.
 - [x] copilot-cli SQLite reader with late-`cwd` watermark handling and UTC
-      timestamp normalization; grok TUI `turn_completed` reader with per-model
-      `model_calls`; Cursor estimate-only snapshots with stable semantic IDs,
-      Windows/WSL discovery, and latest/peak per-conversation reporting.
+      timestamp normalization; grok TUI/headless `turn_completed` reader with
+      per-model `model_calls`; Cursor estimate-only snapshots with stable
+      semantic IDs, Windows/WSL discovery, and latest/peak per-conversation
+      reporting.
 - [x] OpenCode V2 type-based role filtering, OMP/Claude cross-task offset
       regressions, legacy flat doctor discovery, and project-qualified rollup
       keys; all are covered by synthetic fixtures.
@@ -198,9 +199,9 @@ than live ADE data.
 Planned follow-ons to the metrics feature (tracked, not yet built):
 
 - [ ] **Live ADE verification** — demonstrate task attribution for copilot-cli,
-      grok TUI, and Cursor using a real task worktree; fixture tests do not
-      establish live attribution. grok headless persistence and VS Code
-      Copilot Chat remain separate gaps.
+      grok TUI/headless, and Cursor using a real task worktree; fixture tests
+      do not establish live attribution. VS Code Copilot Chat remains a
+      separate reader gap.
 - [ ] **File split** — split `mds_metrics.py` (~1,400 lines) into
       `metrics_core.py` (schema + helpers + `tail_jsonl`) / `metrics_readers.py`
       (opencode / omp / claude readers) / `mds_metrics.py` (entry: state +

@@ -67,7 +67,7 @@ model inference. Per ADE:
 | omp | `~/.omp/agent/sessions/**/*.jsonl` | assistant `message.usage {input, output, cacheRead, cacheWrite, totalTokens}`, model/provider/API | per call; model split |
 | claude-code | `~/.claude/projects/<slug>/*.jsonl` | assistant `message.usage`, cache and thinking tokens, model | per call; model split |
 | copilot-cli | `~/.copilot/session-store.db` → `assistant_usage_events` + `sessions` | per-request usage, model/agent, cache, reasoning, duration/TTFT | per request; model split |
-| grok | `~/.grok/sessions/**/updates.jsonl` | nested `turn_completed` updates with `usage.modelUsage` and `modelCalls` | per turn; per-model entries and optional `model_calls` |
+| grok | `~/.grok/sessions/**/updates.jsonl` | TUI and headless `turn_completed` updates with `usage.modelUsage` and `modelCalls` | per turn; per-model entries and optional `model_calls` |
 | cursor | `state.vscdb` → `composerData:<id>` + workspace metadata | `contextTokensUsed` and `contextTokenLimit` | cumulative estimate; latest/peak per conversation; no model split |
 | vscode | none through the stable extension API | — | gap; OTel export is not wired |
 
@@ -79,10 +79,13 @@ transition, while existing message IDs and legacy fingerprints prevent
 duplicates. `doctor` reports store/trigger presence and capture counts, including
 legacy flat task layouts, but does not prove end-to-end capture.
 opencode / omp / claude-code / copilot-cli give actual per-request tokens;
-grok TUI gives per-turn totals; Cursor gives estimates only; vscode is a gap.
+grok TUI and headless give persisted per-turn totals; Cursor gives estimates
+only; vscode is a gap.
 
 The fixture suites do not use live ADE stores or credentials. A fixture pass is
-not evidence of live task attribution for copilot-cli, grok, or Cursor.
+not evidence of live task attribution for copilot-cli, grok, Cursor, or vscode.
+Grok sessions whose native `cwd` is only a parent workspace are not assigned to
+a nested task worktree.
 
 ## Data format
 
@@ -97,7 +100,8 @@ not evidence of live task attribution for copilot-cli, grok, or Cursor.
 
 `tokens.*` are required; `reasoning_tokens`, `duration_ms`, `ttft_ms`, `status`,
 and source-specific fields such as grok's `model_calls` appear when available.
-`granularity` is `turn` for grok TUI records and `snapshot` for Cursor estimates.
+`granularity` is `turn` for grok TUI and headless records and `snapshot` for
+Cursor estimates.
 Cursor records also carry `context_token_limit` when available and have
 `status="estimated"`. Their `snapshot_observation` field is a native-observation
 identity used only for idempotent deduplication; it is separate from the semantic
@@ -152,9 +156,10 @@ python3 .agents/tools/customize/mds_customize_test.py
 ```
 
 Fixtures cover reader attribution, deduplication, task-scoped watermarks and
-file offsets, partial lines, Cursor snapshots and Windows/WSL URIs, estimate
-reporting, summary, rendering, rollup, and trigger materialization. Live ADE
-stores are intentionally not used by CI.
+file offsets, partial lines, grok TUI/headless turns and parent-cwd rejection,
+Cursor snapshots and Windows/WSL URIs, estimate reporting, summary, rendering,
+rollup, and trigger materialization. Live ADE stores are intentionally not used
+by CI.
 
 ## Task-close token summary
 
@@ -172,7 +177,7 @@ cleanup and a compact summary is added to the close notes:
 | --- | --- |
 | opencode / omp / claude-code | per call with model/provider and token fields |
 | copilot-cli | per request with model/agent and token fields |
-| grok TUI | per turn with per-model entries |
+| grok TUI / headless | per turn with per-model entries |
 | cursor | separate cumulative estimate; no model split |
 | vscode | not captured |
 
@@ -183,7 +188,7 @@ cleanup and a compact summary is added to the close notes:
 | vscode | Editor host — capture follows the agent inside it. Claude Code via the VS Code extension (WSL remote) is covered by the claude-code reader + Stop hook. Copilot Chat remains a gap: the stable extension API exposes no token usage; the OTel export (`gen_ai.usage.*`) is not wired. Windows-native claude-code transcripts outside WSL are not read in v1. |
 | cursor | Implemented as **estimated only**. Hooks expose no tokens; per-bubble token counts are zero and `usageData` is empty. The reader uses `contextTokensUsed` as cumulative context occupancy, records `status="estimated"`, and keeps estimates out of actual totals; reports use per-conversation latest/peak values. Live task attribution remains unverified; `empty-window` conversations and known non-worktree metadata are skipped. |
 | copilot-cli | SQLite reader implemented and fixture-tested. Live task attribution is not yet demonstrated. |
-| grok | TUI `updates.jsonl` reader implemented and fixture-tested. Headless `type:usage` persistence was not found; no headless reader is claimed. Live task attribution is not yet demonstrated. |
+| grok | TUI and headless `turn_completed` readers are implemented and fixture-tested. Headless tasks are captured only when the encoded native `cwd` matches the task worktree; parent-workspace sessions are skipped rather than guessed. Live task attribution is not yet demonstrated. |
 
 ## Limits
 
