@@ -1,0 +1,31 @@
+name: metrics
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Compile metrics and customization tools
+        run: >-
+          python3 -m py_compile
+          .agents/tools/metrics/mds_metrics.py
+          .agents/tools/metrics/mds_metrics_test.py
+          .agents/tools/customize/mds_customize.py
+          .agents/tools/customize/mds_customize_test.py
+      - name: Run metrics reader fixtures
+        run: python3 .agents/tools/metrics/mds_metrics_test.py
+      - name: Run metrics trigger fixtures
+        run: python3 .agents/tools/customize/mds_customize_test.py
