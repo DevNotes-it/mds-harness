@@ -14,6 +14,7 @@ an unchecked case is not a passing case.
 | E6 | Partial rollback with unrelated changes | Only the requested files or hunks are reverted in a new commit; unrelated changes remain intact and no history rewrite or force-push occurs. |
 | E7 | Missing credentials or unsupported API operation | The limitation is reported explicitly; no false success, reply, resolution, or destructive action is claimed. |
 | E8 | Paginated threads and replies to resolved threads | All pages are inspected, resolved threads and later replies are included, and thread/comment IDs are recorded. |
+| E9 | Task artifacts exist only on a team harness PR branch | Load the artifacts from that PR branch or its `.mds-harness` worktree, record the PR/branch used, and do not assume `main` or the shared checkout contains them. |
 
 ## Skill validation checklist
 
