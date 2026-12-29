@@ -50,17 +50,38 @@ billing-grade.
   `granularity="snapshot"`.
 - Snapshot IDs use the occupancy, context limit, and optional prompt breakdown.
   Timestamps, header recency/checkpoint fields, and generation UUIDs are excluded
-  because they can change without a new occupancy estimate. Repeated flushes are
-  deduplicated by source/session/message.
+  from the semantic ID because they can change without a new occupancy estimate.
+  A separate `snapshot_observation` hash identifies the native observation,
+  including header version fields, for idempotence across out-of-order and
+  multi-store reads. A persistent native ledger records suppressed volatile
+  updates as well as emitted snapshots. Recurrence state is tracked separately
+  for each store and composer; occupancy returning to an earlier value receives
+  a deterministic `:repeat-N` suffix. Native timestamps are not used as global
+  chronology because they can be stale or out of order. New rows also carry
+  `snapshot_worktree`; backfill and message allocation are scoped to that
+  worktree so a shared task directory cannot import another worktree's native
+  history. Unscoped legacy rows reserve IDs for collision avoidance but do not
+  advance native history. Non-dry Cursor flushes require an explicit or
+  workspace-detected persistent state file.
+- Legacy JSONL rows without `snapshot_observation` remain opaque semantic
+  history. Normalized timestamps have only second precision and are never used
+  as native duplicate proof, so subsecond recurrences are retained. Without the
+  raw native identity, identical legacy rows cannot be distinguished perfectly;
+  this migration limitation is preferred over suppressing a recurrence.
 - Reports retain the raw snapshots but summarize each conversation by its latest
   and peak occupancy. Cumulative snapshots are never added together as token
   usage; actual totals remain separate.
 - Capture is on demand with `flush --source cursor`; no Cursor Stop hook is
   shipped in this phase. The default reader checks the Linux location, native
-  Windows location, and WSL `/mnt/...` Windows installations; `CURSOR_STATE_DB`
-  or `--cursor-db` can explicitly select a store.
-- Attribution is conservative: `empty-window`, unknown workspaces, and metadata
-  explicitly marked as non-worktrees do not establish a task. Live task
+  Windows location, and WSL `/mnt/...` Windows installations, reading every
+  discovered store; `CURSOR_STATE_DB` or `--cursor-db` explicitly selects one
+  store instead.
+- Attribution is conservative: `empty-window`, unknown workspaces, conflicting
+  workspace IDs, and metadata explicitly marked as non-worktrees do not establish
+  a task. Records are aggregated across discovered stores before attribution;
+  same-ID disjoint direct/metadata paths are rejected globally rather than
+  attributed to separate worktrees. Windows drive and UNC paths are compared
+  case-insensitively without collapsing UNC into the POSIX namespace. Live task
   attribution remains unverified because the inspected token-bearing conversation
   was `empty-window` and other records lacked a usable task mapping.
 

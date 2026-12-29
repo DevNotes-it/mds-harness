@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import sqlite3
 import sys
 import time
@@ -180,9 +181,10 @@ def _entry_fingerprint(entry):
 
 
 def load_existing_message_ids(task_dir):
-    """Load normal message IDs and legacy empty-ID fingerprints."""
+    """Load message IDs, legacy fingerprints, and prior normalized entries."""
     ids = set()
     legacy = {}
+    entries = []
     metrics = task_dir / "metrics.jsonl"
     if metrics.is_file():
         for line in metrics.read_text().splitlines():
@@ -193,13 +195,16 @@ def load_existing_message_ids(task_dir):
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(entry, dict):
+                continue
+            entries.append(entry)
             if entry.get("message"):
                 ids.add((entry.get("source"), entry.get("session"),
                          entry.get("message")))
             else:
                 fingerprint = _entry_fingerprint(entry)
                 legacy[fingerprint] = legacy.get(fingerprint, 0) + 1
-    return {"ids": ids, "legacy": legacy}
+    return {"ids": ids, "legacy": legacy, "entries": entries}
 
 
 def entry_is_duplicate(entry, seen):
@@ -805,17 +810,20 @@ def _cursor_db_candidates(home=None, wsl_root=None):
     return list(dict.fromkeys(candidates))
 
 
-def default_cursor_db(home=None, wsl_root=None):
+def cursor_databases(home=None, wsl_root=None):
+    """Return every existing Cursor store, or the default path if none exist."""
     configured = os.environ.get("CURSOR_STATE_DB")
     if configured:
-        return Path(configured).expanduser()
+        return [Path(configured).expanduser()]
     candidates = _cursor_db_candidates(home=home, wsl_root=wsl_root)
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
+    existing = [candidate for candidate in candidates if candidate.is_file()]
     # Return the native Linux path when nothing exists so doctor can show a
     # useful location; an explicit override remains the best option for WSL.
-    return candidates[0]
+    return existing or candidates[:1]
+
+
+def default_cursor_db(home=None, wsl_root=None):
+    return cursor_databases(home=home, wsl_root=wsl_root)[0]
 
 
 def _cursor_json(value):
@@ -860,22 +868,53 @@ def _cursor_uri_path(uri):
     return value if value.startswith("/") else None
 
 
+def _cursor_comparison_path(value):
+    """Normalize a Cursor path without collapsing UNC path namespaces."""
+    normalized = _cursor_uri_path(str(value)) or str(value)
+    normalized = posixpath.normpath(normalized.replace("\\", "/"))
+    parts = normalized.split("/")
+    is_drive_path = (len(parts) > 2 and parts[0] == "" and
+                     parts[1] == "mnt" and len(parts[2]) == 1 and
+                     parts[2].isalpha())
+    if is_drive_path or normalized.startswith("//"):
+        return normalized.casefold()
+    return normalized
+
+
 def _cursor_path_matches(path, worktree):
-    """Compare Cursor paths after normalizing Windows and WSL spellings."""
-    paths = [str(path)]
-    roots = [str(worktree)]
-    normalized_path = _cursor_uri_path(paths[0])
-    normalized_root = _cursor_uri_path(roots[0])
-    if normalized_path:
-        paths.append(normalized_path)
-    if normalized_root:
-        roots.append(normalized_root)
-    return any(under_or_equal(candidate, root)
-               for candidate in paths for root in roots)
+    """Compare Cursor paths using Windows-aware, case-insensitive semantics."""
+    path = _cursor_comparison_path(path)
+    worktree = _cursor_comparison_path(worktree)
+    if not path.startswith("/") or not worktree.startswith("/"):
+        return False
+    if path == worktree:
+        return True
+    prefix = worktree if worktree.endswith("/") else worktree + "/"
+    return path.startswith(prefix)
 
 
-def _cursor_workspace_metadata(records):
-    metadata = {}
+def _cursor_paths_conflict(paths):
+    """Return whether paths identify disjoint workspace locations."""
+    normalized = []
+    for path in paths:
+        comparison = _cursor_comparison_path(path)
+        if comparison not in normalized:
+            normalized.append(comparison)
+    for index, path in enumerate(normalized):
+        for other in normalized[index + 1:]:
+            if not _cursor_path_matches(path, other) and not _cursor_path_matches(
+                    other, path):
+                return True
+    return False
+
+
+def _cursor_merge_workspace_metadata(metadata, records):
+    """Merge metadata from one store, retaining paths from every store.
+
+    A workspace ID can occur in more than one auto-discovered store. Keeping
+    all paths is what lets the caller reject disjoint attributions globally;
+    overwriting one store's entry would hide that conflict.
+    """
     for key, value in records.items():
         if key != "workspaceMetadata.entries":
             continue
@@ -893,37 +932,63 @@ def _cursor_workspace_metadata(records):
                 if path:
                     paths.append(path)
             info = item.get("worktreeInfo") or {}
-            metadata[str(workspace_id)] = {
-                "paths": paths, "is_worktree": info.get("isWorktree"),
-            }
+            is_worktree = info.get("isWorktree")
+            workspace_id = str(workspace_id)
+            existing = metadata.get(workspace_id)
+            if existing is None:
+                metadata[workspace_id] = {
+                    "paths": paths, "is_worktree": is_worktree,
+                }
+                continue
+            existing["paths"].extend(paths)
+            # A non-worktree marker in any store is a conservative veto. If
+            # neither store has a marker, retain the unknown state.
+            if is_worktree is False or existing["is_worktree"] is False:
+                existing["is_worktree"] = False
+            elif existing["is_worktree"] is None:
+                existing["is_worktree"] = is_worktree
+
+
+def _cursor_workspace_metadata(records):
+    metadata = {}
+    _cursor_merge_workspace_metadata(metadata, records)
     return metadata
 
 
-def _cursor_workspace_paths(data, header, metadata):
+def _cursor_workspace_details(data, header, metadata):
+    """Return paths, workspace IDs, and whether attribution is unambiguous."""
     header_json = _cursor_json(header.get("value")) or {}
     identifiers = [
         data.get("workspaceIdentifier"),
         header_json.get("workspaceIdentifier"),
     ]
+    workspace_ids = [header.get("workspaceId")]
+    workspace_ids.extend(
+        identifier.get("id") for identifier in identifiers
+        if isinstance(identifier, dict) and identifier.get("id") is not None)
+    paths = []
+    valid = True
+
     # An explicit empty-window marker is not evidence for any task, even if a
     # stale header happens to carry another workspace id.
     if any(isinstance(identifier, dict) and
            str(identifier.get("id")) == "empty-window"
            for identifier in identifiers) or \
             str(header.get("workspaceId")) == "empty-window":
-        return []
-    workspace_ids = [header.get("workspaceId")]
-    workspace_ids.extend(
-        identifier.get("id") for identifier in identifiers
-        if isinstance(identifier, dict) and identifier.get("id") is not None)
+        valid = False
+    # A stale header must not make one conversation attributable to multiple
+    # workspaces. Conflicting IDs are ambiguous, so skip the conversation.
+    if len({str(workspace_id) for workspace_id in workspace_ids
+            if workspace_id is not None}) > 1:
+        valid = False
     # Known non-worktree metadata vetoes both metadata and direct-URI
     # attribution for the same conversation. This avoids turning a stale or
     # unrelated workspace record into a task match.
     if any(str(workspace_id) in metadata and
            metadata[str(workspace_id)].get("is_worktree") is False
            for workspace_id in workspace_ids if workspace_id is not None):
-        return []
-    paths = []
+        valid = False
+
     for identifier in identifiers:
         if not isinstance(identifier, dict):
             continue
@@ -941,7 +1006,14 @@ def _cursor_workspace_paths(data, header, metadata):
         if workspace.get("is_worktree") is False:
             continue
         paths.extend(workspace.get("paths") or [])
-    return paths
+    if _cursor_paths_conflict(paths):
+        valid = False
+    return {"paths": paths, "workspace_ids": workspace_ids, "valid": valid}
+
+
+def _cursor_workspace_paths(data, header, metadata):
+    details = _cursor_workspace_details(data, header, metadata)
+    return details["paths"] if details["valid"] else []
 
 
 def _cursor_timestamp(data, header):
@@ -982,11 +1054,466 @@ def _cursor_snapshot_digest(data):
     return hashlib.sha256(encoded).hexdigest()[:16]
 
 
-def read_cursor(db_path, worktree):
-    """Yield estimated snapshots for attributable Cursor conversations."""
+def _cursor_entry_fingerprint(entry):
+    """Extract the semantic digest from a Cursor snapshot message ID."""
+    message = str(entry.get("message") or "")
+    session = str(entry.get("session") or "")
+    prefix = f"{session}:" if session else ""
+    if prefix and message.startswith(prefix):
+        message = message[len(prefix):]
+    elif ":" in message:
+        message = message.split(":", 1)[1]
+    else:
+        return None
+    return message.split(":", 1)[0] or None
+
+
+def _cursor_observation_digest(data, fingerprint, header=None):
+    """Identify a native observation without making it the semantic ID.
+
+    Cursor versions can live in either ``composerData`` or ``composerHeaders``.
+    Include both so a header-only timestamp change remains a distinct native
+    observation. The semantic snapshot digest remains independent of these
+    volatile fields.
+    """
+    if header is None:
+        # Keep direct callers of the compatibility helper useful as well as
+        # the database reader, which supplies the header separately.
+        header = data.get("_header") or {}
+    header = header or {}
+    version_keys = (
+        "conversationCheckpointLastUpdatedAt", "lastUpdatedAt",
+        "latestChatGenerationUUID",
+    )
+    version = {key: data.get(key) for key in version_keys}
+    header_version_keys = (
+        "createdAt", "lastUpdatedAt", "checkpointAt", "recency",
+    )
+    for key in header_version_keys:
+        if header.get(key) is not None:
+            version[f"header.{key}"] = header.get(key)
+    # Some Cursor versions keep these native fields in the header's JSON
+    # value rather than in its columns. Include both representations so a
+    # header-only update cannot collapse to the same observation digest.
+    header_value = _cursor_json(header.get("value")) or {}
+    for key in header_version_keys:
+        if header_value.get(key) is not None:
+            version[f"header_value.{key}"] = header_value.get(key)
+    identity = {
+        "data": {key: value for key, value in data.items()
+                 if key != "_header"},
+        "header_version": version,
+        "snapshot": fingerprint,
+    }
+    encoded = json.dumps(identity, default=str, sort_keys=True).encode()
+    return hashlib.sha256(encoded).hexdigest()[:16]
+
+
+def _cursor_seen_for_worktree(seen, worktree):
+    """Return Cursor dedup/allocation state scoped to one worktree.
+
+    ``snapshot_worktree`` is present on newly written Cursor rows. Rows from
+    other worktrees and legacy rows without that discriminator contribute their
+    message IDs to ``reserved_ids`` to avoid collisions in a shared task file,
+    but are excluded from native observation and ``last_S`` history. This keeps
+    another worktree's row from suppressing a real observation or being imported
+    as native history.
+    """
+    scoped = {
+        "ids": set(), "legacy": {}, "entries": [],
+        "reserved_ids": set(seen.get("reserved_ids", set())),
+    }
+    entries = seen.get("entries") or []
+    if not entries and seen.get("ids"):
+        # Compatibility for callers that constructed a seen mapping manually
+        # without normalized entries. IDs alone cannot establish worktree
+        # ownership, so reserve them without importing them as history.
+        scoped["reserved_ids"].update(seen["ids"])
+        return scoped
+
+    for item in entries:
+        if item.get("source") != "cursor":
+            continue
+        entry_worktree = item.get("snapshot_worktree")
+        if not entry_worktree:
+            if item.get("message"):
+                scoped["reserved_ids"].add((
+                    item.get("source"), item.get("session"),
+                    item.get("message")))
+            continue
+        if str(entry_worktree) != str(worktree):
+            if item.get("message"):
+                scoped["reserved_ids"].add((
+                    item.get("source"), item.get("session"),
+                    item.get("message")))
+            continue
+        scoped["entries"].append(item)
+        if item.get("message"):
+            scoped["ids"].add((
+                item.get("source"), item.get("session"), item.get("message")))
+        else:
+            fingerprint = _entry_fingerprint(item)
+            scoped["legacy"][fingerprint] = \
+                scoped["legacy"].get(fingerprint, 0) + 1
+    return scoped
+
+
+def _cursor_empty_policy_state():
+    return {"ledger": {}, "last": {}, "observations": {}}
+
+
+def _cursor_task_policy_state(state, task_dir, worktree):
+    """Return persistent Cursor state scoped to both task and worktree."""
+    tasks = state.setdefault("cursor", {}).setdefault("tasks", {})
+    task_state = tasks.setdefault(str(task_dir), {})
+    worktrees = task_state.setdefault("worktrees", {})
+    cursor_state = worktrees.setdefault(str(worktree), {})
+    cursor_state.setdefault("ledger", {})
+    cursor_state.setdefault("last", {})
+    # The global ledger prevents duplicate emission of an exact (composer,O).
+    # The observations ledger is per store and remembers every store that saw
+    # that observation, including stores whose row was not the representative.
+    cursor_state.setdefault("observations", {})
+    return cursor_state
+
+
+def _cursor_backfill_policy_state(cursor_state, entries, observations=(),
+                                  worktree=None):
+    """Backfill native identities and per-store semantic history.
+
+    When ``worktree`` is supplied, only rows explicitly scoped to that
+    worktree are imported. Legacy/unscoped rows are not native history: their
+    IDs may be reserved for collision avoidance, but they cannot prove an
+    observation or advance ``last_S`` for another worktree.
+
+    Legacy rows without ``snapshot_observation`` are opaque semantic history.
+    In particular, normalized timestamps have only second precision and cannot
+    prove that two native observations are identical. They are deliberately
+    not used to populate the native ledger or ``last`` history; repeat IDs still
+    retain them so an ambiguous recurrence is emitted rather than hidden.
+    """
+    if worktree is not None:
+        entries = [
+            item for item in entries
+            if item.get("source") == "cursor" and
+            item.get("snapshot_worktree") and
+            str(item.get("snapshot_worktree")) == str(worktree)
+        ]
+    ledger = cursor_state.setdefault("ledger", {})
+    last = cursor_state.setdefault("last", {})
+    existing_last = {
+        (str(store or ""), composer)
+        for store, composers in last.items()
+        for composer in composers
+    }
+    observation_stores = {}
+    composer_stores = {}
+    for item in observations:
+        observation = item.get("snapshot_observation")
+        store = item.get("snapshot_store")
+        if store:
+            composer_stores.setdefault(item.get("session"), set()).add(store)
+            if observation is not None:
+                key = (item.get("session"), observation)
+                observation_stores.setdefault(key, set()).add(store)
+
+    for item in entries:
+        if item.get("source") != "cursor":
+            continue
+        observation = item.get("snapshot_observation")
+        if observation is None:
+            continue
+        composer = str(item.get("session") or "")
+        snapshot = _cursor_entry_fingerprint(item)
+        store = item.get("snapshot_store")
+        if not store:
+            # A pre-snapshot_store row can be associated with a current raw
+            # observation only when that observation has one unambiguous store.
+            stores = observation_stores.get(
+                (item.get("session"), observation), set())
+            if len(stores) == 1:
+                store = next(iter(stores))
+            elif len(composer_stores.get(item.get("session"), set())) == 1:
+                # With one current store for this composer, store identity is
+                # unambiguous even when the old O is no longer in the DB.
+                store = next(iter(composer_stores[item.get("session")]))
+        composer_ledger = ledger.setdefault(composer, {})
+        record = composer_ledger.get(observation)
+        if record is None:
+            composer_ledger[observation] = {
+                "message": item.get("message"),
+                "snapshot": snapshot,
+                "store": store,
+            }
+        else:
+            if not record.get("message") and item.get("message"):
+                record["message"] = item["message"]
+            if not record.get("snapshot") and snapshot:
+                record["snapshot"] = snapshot
+            if not record.get("store") and store:
+                record["store"] = store
+        record_entry = dict(item)
+        if store:
+            record_entry["snapshot_store"] = store
+        _cursor_record_store_observation(
+            cursor_state, record_entry, message=item.get("message"),
+            update_last=bool(store), existing_last=existing_last)
+
+
+def _cursor_last_snapshot(cursor_state, store, composer):
+    # Never borrow another store's history. The empty key is only for direct
+    # compatibility callers that have no store identity at all.
+    last = cursor_state.setdefault("last", {})
+    return last.get(store or "", {}).get(composer)
+
+
+def _cursor_update_last_snapshot(cursor_state, store, composer, snapshot):
+    if snapshot is not None:
+        cursor_state.setdefault("last", {}).setdefault(
+            store or "", {})[composer] = snapshot
+
+
+def _cursor_record_store_observation(cursor_state, entry, message=None,
+                                     update_last=True, existing_last=None):
+    """Remember one native observation in its own store's history.
+
+    The global ``ledger`` controls emission, while this per-store ledger also
+    records observations that lost the representative choice. When requested,
+    a store's last_S is advanced only for its first sight of an O, so repeated
+    flushes cannot move it backwards or borrow another store's history.
+    """
+    observation = entry.get("snapshot_observation")
+    if observation is None:
+        return False
+    store = entry.get("snapshot_store")
+    store_key = str(store or "")
+    composer = str(entry.get("session") or "")
+    observation = str(observation)
+    snapshot = _cursor_entry_fingerprint(entry)
+    observations = cursor_state.setdefault("observations", {})
+    store_observations = observations.setdefault(store_key, {})
+    composer_observations = store_observations.setdefault(composer, {})
+    is_new = observation not in composer_observations
+    record = composer_observations.get(observation)
+    if record is None:
+        composer_observations[observation] = {
+            "message": message, "snapshot": snapshot, "store": store,
+        }
+    else:
+        if not record.get("message") and message:
+            record["message"] = message
+        if not record.get("snapshot") and snapshot:
+            record["snapshot"] = snapshot
+        if not record.get("store") and store:
+            record["store"] = store
+    if is_new and update_last and snapshot is not None:
+        # JSONL append order is capture order for migration. Once a persistent
+        # last_S exists, old metrics must not overwrite it.
+        if existing_last is None or (store_key, composer) not in existing_last:
+            _cursor_update_last_snapshot(
+                cursor_state, store, composer, snapshot)
+    return is_new
+
+
+def _cursor_allocate_cursor_message(entry, seen):
+    """Allocate a semantic ID, retaining recurrences with repeat suffixes.
+
+    The caller scopes ``entries`` and ``ids`` to one worktree. ``reserved_ids``
+    contains only ambiguous legacy/unscoped IDs; they prevent collisions but
+    do not contribute recurrence counts or native history.
+    """
+    seen.setdefault("ids", set())
+    seen.setdefault("entries", [])
+    seen.setdefault("reserved_ids", set())
+    session = str(entry.get("session") or "")
+    fingerprint = _cursor_entry_fingerprint(entry)
+    if fingerprint and session:
+        base = f"{session}:{fingerprint}"
+    else:
+        base = str(entry.get("message") or "")
+    entry["message"] = base
+    key = (entry["source"], session, base)
+    same = [item for item in seen["entries"]
+            if item.get("source") == "cursor" and
+            str(item.get("session") or "") == session and
+            _cursor_entry_fingerprint(item) == fingerprint]
+    if key not in seen["ids"] and key not in seen["reserved_ids"] and not same:
+        seen["ids"].add(key)
+        seen["entries"].append(entry)
+        return base
+
+    occurrence = len(same) + 1
+    while True:
+        candidate = f"{base}:repeat-{occurrence}"
+        candidate_key = (entry["source"], session, candidate)
+        if candidate_key not in seen["ids"] and \
+                candidate_key not in seen["reserved_ids"]:
+            entry["message"] = candidate
+            seen["ids"].add(candidate_key)
+            seen["entries"].append(entry)
+            return candidate
+        occurrence += 1
+
+
+def _cursor_legacy_entry_is_duplicate(entry, seen):
+    """Compatibility for rows that predate native observation hashes.
+
+    There is no native duplicate proof for these rows. Prefer retaining a
+    recurrence (including when normalized timestamps are equal) over silently
+    losing an occupancy reset; the metrics row remains the semantic history.
+    """
+    if not entry.get("message") and \
+            _cursor_entry_fingerprint(entry) is None:
+        seen.setdefault("legacy", {})
+        return entry_is_duplicate(entry, seen)
+    _cursor_allocate_cursor_message(entry, seen)
+    return False
+
+
+def _cursor_capture_cursor_entries(candidates, seen, cursor_state,
+                                   worktree=None):
+    """Apply the native ledger policy to a batch of Cursor entries.
+
+    Exact ``(composer, O)`` observations are idempotent globally, while every
+    store records its own observation and last_S history. For a new O, suppress
+    the single global row only when every store's previous semantic fingerprint
+    already equals S; otherwise emit one row (a volatile update is ledgered but
+    not appended). Emission and repeat-ID allocation are separate phases:
+    allocation is sorted by (S, O), while last_S follows first-seen capture
+    order rather than native time. When ``worktree`` is supplied, existing
+    metrics are scoped before both backfill and message allocation.
+    """
+    if worktree is not None:
+        seen = _cursor_seen_for_worktree(seen, worktree)
+    seen.setdefault("ids", set())
+    seen.setdefault("entries", [])
+    seen.setdefault("legacy", {})
+    _cursor_backfill_policy_state(
+        cursor_state, seen["entries"], observations=candidates,
+        worktree=worktree)
+
+    groups = {}
+    emitted = []
+    for index, entry in enumerate(candidates):
+        observation = entry.get("snapshot_observation")
+        if observation is None:
+            if not _cursor_legacy_entry_is_duplicate(entry, seen):
+                emitted.append((index, entry))
+            continue
+        composer = str(entry.get("session") or "")
+        key = (composer, str(observation))
+        groups.setdefault(key, []).append((index, entry))
+
+    # If the same native observation occurs in multiple stores, choose a
+    # store-independent representative. Exact O matches never depend on the
+    # order in which the databases happened to be selected.
+    representatives = []
+    for items in groups.values():
+        representative = min(items, key=lambda pair: (
+            pair[1].get("snapshot_store") is None,
+            str(pair[1].get("snapshot_store") or ""),
+            str(pair[1].get("message") or ""), pair[0]))
+        representatives.append(representative)
+
+    pending = []
+    for index, entry in representatives:
+        composer = str(entry.get("session") or "")
+        observation = str(entry["snapshot_observation"])
+        snapshot = _cursor_entry_fingerprint(entry)
+        store = entry.get("snapshot_store")
+        composer_ledger = cursor_state["ledger"].setdefault(composer, {})
+        is_new_global = observation not in composer_ledger
+        group_items = groups[(composer, observation)]
+        # Capture every store's prior semantic history before updating any of
+        # them. One store with last_S == S must not veto another store whose
+        # last_S differs: the exact (composer,O) group gets one global emission
+        # unless every store already had this semantic snapshot.
+        prior_last = [
+            _cursor_last_snapshot(
+                cursor_state, item.get("snapshot_store"),
+                str(item.get("session") or ""))
+            for _, item in group_items
+        ] if is_new_global else []
+
+        if is_new_global:
+            composer_ledger[observation] = {
+                "message": None, "snapshot": snapshot, "store": store,
+            }
+        else:
+            record = composer_ledger[observation]
+            if not record.get("snapshot") and snapshot:
+                record["snapshot"] = snapshot
+            if not record.get("store") and store:
+                record["store"] = store
+
+        # Record every store in an exact (composer,O) group, not just the
+        # representative. In particular, a later timestamp change in a store
+        # that was only a duplicate representative candidate must see the same
+        # last_S and be suppressed as volatile. This also makes repeated
+        # flushes idempotent without relying on database iteration order.
+        for _, item in group_items:
+            item_store = item.get("snapshot_store")
+            item_composer = str(item.get("session") or "")
+            # An already-global O may be an old volatile update. Initialize a
+            # newly discovered store's history, but never move an existing
+            # last_S backwards just because that old O is being re-read.
+            update_last = is_new_global or _cursor_last_snapshot(
+                cursor_state, item_store, item_composer) is None
+            _cursor_record_store_observation(
+                cursor_state, item, update_last=update_last)
+
+        if not is_new_global:
+            continue
+        if snapshot is not None and prior_last and all(
+                previous == snapshot for previous in prior_last):
+            # A native observation can be suppressed as volatile while still
+            # remaining in the global and per-store ledgers. Missing history
+            # (None) is different from S and therefore causes one emission.
+            continue
+        pending.append((index, entry))
+
+    # Repeat suffixes are assigned by semantic fingerprint and observation
+    # hash, never by SQLite/DB iteration order. Keep the returned entries in
+    # capture order for compatibility with existing metrics consumers.
+    pending.sort(key=lambda pair: (
+        _cursor_entry_fingerprint(pair[1]) or "",
+        str(pair[1].get("snapshot_observation") or ""),
+        str(pair[1].get("snapshot_store") or ""), pair[0]))
+    for index, entry in pending:
+        composer = str(entry.get("session") or "")
+        observation = str(entry["snapshot_observation"])
+        message = _cursor_allocate_cursor_message(entry, seen)
+        record = cursor_state["ledger"][composer][observation]
+        record["message"] = message
+        record["snapshot"] = _cursor_entry_fingerprint(entry)
+        record["store"] = entry.get("snapshot_store")
+        emitted.append((index, entry))
+
+    emitted.sort(key=lambda pair: pair[0])
+    return [entry for _, entry in emitted]
+
+
+def _cursor_entry_is_duplicate(entry, seen, cursor_state=None):
+    """Compatibility wrapper around the persistent Cursor policy."""
+    seen.setdefault("ids", set())
+    seen.setdefault("entries", [])
+    seen.setdefault("legacy", {})
+    if entry.get("snapshot_observation") is None:
+        return _cursor_legacy_entry_is_duplicate(entry, seen)
+    if cursor_state is None:
+        cursor_state = seen.get("_cursor_policy_state")
+        if cursor_state is None:
+            cursor_state = _cursor_empty_policy_state()
+            seen["_cursor_policy_state"] = cursor_state
+    emitted = _cursor_capture_cursor_entries([entry], seen, cursor_state)
+    return not emitted
+
+
+def _cursor_load_store(db_path):
+    """Load the raw records and headers from one Cursor store."""
     db_path = Path(db_path)
     if not db_path.is_file():
-        return
+        return None
     con = None
     try:
         con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
@@ -1003,14 +1530,6 @@ def read_cursor(db_path, worktree):
                 records[row["key"]] = row["value"]
         except sqlite3.OperationalError:
             pass
-        metadata = _cursor_workspace_metadata(records)
-        conversations = {}
-        for key, value in records.items():
-            if not key.startswith("composerData:"):
-                continue
-            data = _cursor_json(value)
-            if data is not None:
-                conversations[key.split(":", 1)[1]] = data
         headers = {}
         try:
             for row in con.execute("SELECT * FROM composerHeaders"):
@@ -1018,39 +1537,116 @@ def read_cursor(db_path, worktree):
                 headers[header.get("composerId")] = header
         except sqlite3.OperationalError:
             pass
-        for composer_id, data in conversations.items():
-            context = data.get("contextTokensUsed")
-            if not isinstance(context, (int, float)) or isinstance(context, bool):
-                continue
-            if context < 0:
-                continue
-            header = headers.get(composer_id, {})
-            paths = _cursor_workspace_paths(data, header, metadata)
-            if not any(_cursor_path_matches(path, worktree) for path in paths):
-                continue
-            digest = _cursor_snapshot_digest(data)
-            entry = make_entry(
-                source="cursor",
-                task=None,
-                session=composer_id,
-                message=f"{composer_id}:{digest}",
-                agent="unknown",
-                model="unknown",
-                provider="unknown",
-                tokens={"input": context, "output": 0,
-                        "cache_read": 0, "cache_write": 0},
-                ts=_cursor_timestamp(data, header),
-                status="estimated",
-            )
-            entry["granularity"] = "snapshot"
-            if data.get("contextTokenLimit") is not None:
-                entry["context_token_limit"] = data["contextTokenLimit"]
-            yield entry
+        return records, headers
     except sqlite3.OperationalError:
-        return
+        return None
     finally:
         if con is not None:
             con.close()
+
+
+def _cursor_snapshot_entry(data, header, composer_id, store_id=None,
+                           worktree=None):
+    """Build one normalized snapshot entry from a raw Cursor observation."""
+    context = data["contextTokensUsed"]
+    digest = _cursor_snapshot_digest(data)
+    entry = make_entry(
+        source="cursor",
+        task=None,
+        session=composer_id,
+        message=f"{composer_id}:{digest}",
+        agent="unknown",
+        model="unknown",
+        provider="unknown",
+        tokens={"input": context, "output": 0,
+                "cache_read": 0, "cache_write": 0},
+        ts=_cursor_timestamp(data, header),
+        status="estimated",
+    )
+    entry["granularity"] = "snapshot"
+    entry["snapshot_observation"] = _cursor_observation_digest(
+        data, digest, header)
+    if worktree is not None:
+        entry["snapshot_worktree"] = str(worktree)
+    if store_id is not None:
+        entry["snapshot_store"] = store_id
+    if data.get("contextTokenLimit") is not None:
+        entry["context_token_limit"] = data["contextTokenLimit"]
+    return entry
+
+
+def read_cursor_databases(db_paths, worktree):
+    """Yield snapshots after attributing the aggregate of Cursor stores.
+
+    Every raw composerData row participates in global conflict detection,
+    including rows whose occupancy cannot be emitted. Store identity travels
+    with each row so the persistent native ledger can keep independent
+    semantic histories for each store/composer pair.
+    """
+    stores = []
+    for db_path in db_paths:
+        loaded = _cursor_load_store(db_path)
+        if loaded is not None:
+            records, headers = loaded
+            stores.append((str(Path(db_path).resolve()), records, headers))
+    if not stores:
+        return
+
+    metadata = {}
+    conversations = {}
+    for store_id, records, headers in stores:
+        _cursor_merge_workspace_metadata(metadata, records)
+        for key, value in records.items():
+            if not key.startswith("composerData:"):
+                continue
+            data = _cursor_json(value)
+            # Malformed rows still belong to their composer group. They have
+            # no attributable identifiers themselves, but must not disappear
+            # before another store's conflicting row is considered.
+            if data is None:
+                data = {}
+            composer_id = key.split(":", 1)[1]
+            conversations.setdefault(composer_id, []).append(
+                (store_id, data, headers.get(composer_id, {})))
+
+    for composer_id, observations in conversations.items():
+        # Do this for all rows before looking at contextTokensUsed. Invalid
+        # occupancy is an emission concern, not evidence that a conflicting
+        # workspace can be ignored.
+        details = [
+            _cursor_workspace_details(data, header, metadata)
+            for _, data, header in observations
+        ]
+        paths = [path for detail in details for path in detail["paths"]]
+        workspace_ids = [
+            workspace_id for detail in details
+            for workspace_id in detail["workspace_ids"]
+            if workspace_id is not None
+        ]
+        valid = all(detail["valid"] for detail in details)
+        if _cursor_paths_conflict(paths):
+            valid = False
+        if len({str(workspace_id) for workspace_id in workspace_ids}) > 1:
+            valid = False
+        if not valid:
+            continue
+
+        for (store_id, data, header), detail in zip(observations, details):
+            context = data.get("contextTokensUsed")
+            if not isinstance(context, (int, float)) or \
+                    isinstance(context, bool) or context < 0:
+                continue
+            if not any(_cursor_path_matches(path, worktree)
+                       for path in detail["paths"]):
+                continue
+            yield _cursor_snapshot_entry(
+                data, header, composer_id, store_id=store_id,
+                worktree=worktree)
+
+
+def read_cursor(db_path, worktree):
+    """Compatibility wrapper for reading one Cursor store."""
+    yield from read_cursor_databases([db_path], worktree)
 
 
 # --- flush -------------------------------------------------------------------
@@ -1083,6 +1679,15 @@ def cmd_flush(args):
         find_workspace(worktree) or find_workspace(task_dir))
     state_path = (Path(args.state_file) if args.state_file
                   else default_state_file(workspace) if workspace else None)
+    if args.source == "cursor" and state_path is None and not args.dry_run:
+        # Cursor's native ledger is essential for idempotency and volatile
+        # suppression. Never fall back to a task-local committed sidecar: an
+        # explicit state file or an auto-detected workspace state is required
+        # before any metrics can be written. Dry runs remain read-only and do
+        # not save state, so they may be used without one.
+        print("error: cursor flush requires a persistent state file; "
+              "specify --state-file or run inside a workspace", file=sys.stderr)
+        return 1
     state = load_state(state_path)
     task_id = task_dir.name
     source = args.source
@@ -1139,10 +1744,19 @@ def cmd_flush(args):
         if not args.dry_run:
             worktrees[str(worktree)] = {"wm": new_wm}
     elif source == "cursor":
-        db = Path(args.cursor_db) if args.cursor_db else default_cursor_db()
-        for entry in read_cursor(db, worktree):
-            if entry_is_duplicate(entry, seen):
-                continue
+        if args.cursor_db:
+            databases = [Path(args.cursor_db)]
+        else:
+            databases = cursor_databases()
+        candidates = list(read_cursor_databases(databases, worktree))
+        for candidate in candidates:
+            candidate["snapshot_worktree"] = str(worktree)
+        cursor_state = _cursor_task_policy_state(state, task_dir, worktree)
+        for entry in _cursor_capture_cursor_entries(
+                candidates, seen, cursor_state, worktree=worktree):
+            # Stamp at the flush boundary too, so compatibility/legacy
+            # candidates cannot bypass worktree-scoped backfill and allocation.
+            entry["snapshot_worktree"] = str(worktree)
             entry["task"] = task_id
             entries.append(entry)
     elif source in ("omp", "claude-code", "grok"):
@@ -1479,6 +2093,9 @@ def cmd_doctor(args):
             "path": str(path),
             "exists": path.exists(),
         }
+        if name == "cursor":
+            report["sources"][name]["paths"] = [
+                str(candidate) for candidate in cursor_databases()]
     search_roots = [workspace / ".mds-harness" / "sdlc", worktrees_root]
     total, last_ts = 0, None
     seen_metrics = set()

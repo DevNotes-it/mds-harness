@@ -71,9 +71,10 @@ model inference. Per ADE:
 | cursor | `state.vscdb` → `composerData:<id>` + workspace metadata | `contextTokensUsed` and `contextTokenLimit` | cumulative estimate; latest/peak per conversation; no model split |
 | vscode | none through the stable extension API | — | gap; OTel export is not wired |
 
-Reads are incremental (watermarks, file offsets, or snapshot digests + message-ID
-dedup). opencode, copilot-cli, and the JSONL readers scope watermarks/offsets by
-task worktree; legacy database-global watermarks are ignored during the
+Reads are incremental (watermarks, file offsets, or snapshot digests +
+recurrence-aware message-ID dedup). opencode, copilot-cli, and the JSONL readers
+scope watermarks/offsets by task worktree; legacy database-global watermarks are
+ignored during the
 transition, while existing message IDs and legacy fingerprints prevent
 duplicates. `doctor` reports store/trigger presence and capture counts, including
 legacy flat task layouts, but does not prove end-to-end capture.
@@ -98,7 +99,17 @@ not evidence of live task attribution for copilot-cli, grok, or Cursor.
 and source-specific fields such as grok's `model_calls` appear when available.
 `granularity` is `turn` for grok TUI records and `snapshot` for Cursor estimates.
 Cursor records also carry `context_token_limit` when available and have
-`status="estimated"`.
+`status="estimated"`. Their `snapshot_observation` field is a native-observation
+identity used only for idempotent deduplication; it is separate from the semantic
+snapshot ID in `message`. New rows also carry `snapshot_worktree`; backfill and
+message allocation are scoped to that worktree. A persistent native ledger
+records suppressed volatile updates, while recurrence state is tracked per store
+and composer. Legacy rows without an observation hash retain subsecond
+recurrences because normalized timestamps cannot prove native identity. Unscoped
+legacy rows reserve IDs but are not imported as native history, so they cannot
+suppress a real observation in either worktree of a shared task directory.
+Cursor non-dry flushes require `--state-file` or an auto-detected workspace
+state file; dry runs remain read-only without one.
 
 Estimates are reported separately from actual totals. They are cumulative
 context-window occupancy, not per-call usage. Reports show each conversation's
@@ -124,8 +135,11 @@ checkout containing the task artifacts. Its per-task keys are
 `<project>/<task>` so identical task names in different projects do not collide.
 Use `--cursor-db`, `--copilot-db`, `--grok-sessions`, or the other source-specific
 override flags for nonstandard store locations. The Cursor reader auto-detects
-Linux, native Windows, and WSL Windows stores; for a nonstandard Windows-side
-WSL database, set `CURSOR_STATE_DB` or pass `--cursor-db /mnt/c/.../state.vscdb`.
+and reads every discovered Linux, native Windows, and WSL Windows store; an
+explicit `CURSOR_STATE_DB` or `--cursor-db /mnt/c/.../state.vscdb` selects one
+store instead.
+Conflicting workspace IDs and same-ID disjoint paths across stores are skipped
+rather than attributed to multiple tasks.
 
 ## Automated verification
 
