@@ -1,0 +1,17 @@
+{
+  "_comment": "Sample ~/.claude/settings.json showing the metrics Stop hook. Merge the hooks.Stop block into your existing settings; other keys (theme, effortLevel, …) are preserved. The live hook script lives at ~/.claude/hooks/log-metrics.sh with per-session offset state in ~/.claude/hooks/state/<session_id>.offset.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/log-metrics.sh",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

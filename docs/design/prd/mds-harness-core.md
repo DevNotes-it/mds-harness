@@ -30,7 +30,10 @@ MDS Harness).
 
 - Not an IDE, runtime, or agent itself — it configures and governs them.
 - Not a replacement for a project's own docs — it links to and governs them.
-- v1 excludes MCP integrations (separate future repos) and hook configs by default.
+- v1 excludes MCP integrations (separate future repos). Hook configs are
+  excluded by default — the one exception is **per-ADE metrics-capture
+  triggers** (Phase 8): thin, read-only, ADE-lifecycle triggers that invoke a
+  single shared Python tool. No daemon, no live interception of model calls.
 
 ## Users
 
@@ -90,6 +93,15 @@ Grouped by area. These are *what* the product does; the *how* lives in ADRs.
 - Manifest-driven update: managed paths are replaced, team data is preserved,
   applied through a reviewed PR.
 
+### Metrics & usage tracking
+
+- Per-task LLM usage capture: thin per-ADE triggers (opencode, omp,
+  claude-code) invoke one shared Python tool that reads each ADE's native
+  usage store and appends to the task's committed `metrics.jsonl`.
+- Tokens only — no cost computation; no price table is shipped.
+- Rendered `metrics.md` per task; `rollup` aggregates across tasks (CI entry
+  point). Capture is background + idempotent; gaps degrade + report.
+
 ## Non-functional requirements
 
 - **Quality without slowdown** — every gate/flow is weighed against not slowing
@@ -116,3 +128,4 @@ Tracked in `.memory/main-features-requirements.md` (Open questions list).
 | Date       | Change                          | Status |
 | ---------- | ------------------------------- | ------ |
 | 2026-07-17 | Created from working memory     | Draft  |
+| 2026-12-18 | Phase 8: per-task metrics + usage tracking (tokens only, per-ADE triggers) | Shipped |

@@ -18,6 +18,7 @@ managed_paths:
   - install/                       # installation steps
   - docs/                          # user documentation (incl. docs/design/, unlinked)
   - templates/                     # SDLC document templates
+  - triggers/                      # per-ADE metrics-capture triggers (P8-METRICS)
   - README.md
   - config.example.yaml            # the template; config.yaml (team) is excluded
   - LICENSE

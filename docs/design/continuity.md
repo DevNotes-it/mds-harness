@@ -5,7 +5,9 @@ It captures the current state and next steps. The living checklist stays in
 `.memory/`; this doc points to it.
 
 **Branch:** `main` is canonical. Phases 0–7 shipped as **v1.0.0** (merged via PR #1,
-merge commit `bb9452f`; previous version archived as `v0.1.0`).
+merge commit `bb9452f`; previous version archived as `v0.1.0`). Phase 8 core
+metrics capture is on `feat/per-task-metrics` (PR #5, open; not merged) — tokens
+only, with no price table.
 
 ## How to resume
 
@@ -40,17 +42,30 @@ merge commit `bb9452f`; previous version archived as `v0.1.0`).
 
 ## Next steps
 
-**Phase 8 (metrics + cost tracking) is deferred** (2026-12-14) — continue
-later. Resume from `.memory/implementation-plan.md` → **Phase 8**. It records
-the grounding analysis (PRD excludes hooks by default; the harness does not own
-the LLM calls; per-ADE capture is a spike) and three resume options: spike /
-build the ADE-independent slice / scope down. Pick a direction with the
-developer before writing code.
+**Phase 8 status:** core per-task token capture via per-ADE triggers
+(opencode, omp, claude-code) → shared tool → `metrics.jsonl` + rendered
+`metrics.md` is implemented on PR #5, which remains open. Tokens only; no price
+table. Fixture tests and GitHub Actions checks are included on the branch. The
+2026-12-30 review-fix revision addresses the reproduced PR #5 findings and
+passes 151 metrics + 19 customization tests and fresh focused reviews with no
+remaining findings.
+See `.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
 
-**Other deferred work (resume pointers):**
+**Remaining backlog (resume pointers):**
 
 - **Per-ADE agent-file generator (4a-gen)** — model/effort config + tiers;
   deferred until the flow proves out (`.memory/implementation-plan.md` → Phase 4).
+- **Metrics follow-ups** — copilot-cli, grok TUI/headless, VS Code Insiders
+  Copilot Chat, and Cursor estimate-only capture are implemented with fixture
+  coverage, including late-attribution, stable-snapshot, latest/peak, cross-task
+  ledger, concurrent flushes, partial writes, write-ahead crash recovery,
+  missing-state reconstruction, full native reconciliation, strict read
+  failures, and the PR #5 trigger-safety hardening; live task attribution and
+  the `mds_metrics.py` file split remain follow-ups.
+- **Worktree convention** — ADR 0004 and its task artifacts are being handled in
+  separate `worktree-convention` PRs; do not mix them into PR #5.
+- **`/mds-recap` command** — session recap (design questions in the backlog
+  item).
 
 Housekeeping done (2026-12-14): the merged feature branches were deleted
 (local + remote); `main` is the only branch.

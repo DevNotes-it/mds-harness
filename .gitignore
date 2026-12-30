@@ -5,3 +5,6 @@
 # Python artifacts from running the tools.
 __pycache__/
 *.pyc
+
+# Metrics watermark state (mds_metrics) — runtime, never committed.
+.metrics/

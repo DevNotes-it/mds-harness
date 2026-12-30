@@ -1,7 +1,7 @@
 # MDS Harness — requirements for main (merged as v1.0.0)
 
 Captured: 2026-07-17, from conversation with Dariusz.
-Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). **Phase 8 (metrics/cost) is deferred** (2026-12-14) — continue later; resume pointers + grounding analysis in `implementation-plan.md` → Phase 8.
+Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). Phase 8 core metrics capture is on `feat/per-task-metrics` (PR #5, open; not merged) — tokens only, per-ADE trigger capture; see §15.
 
 ## Main rules (govern everything)
 
@@ -254,6 +254,56 @@ repositories:
 - **Resolved (2026-12-13) — artifact flow to `main`:** **always PR/MR + merge.** Every change to the `sdlc/` area (plans, task defs, status flips, skip/decision notes) goes through a branch in the harness repo → PR/MR → merge. Uniform + fully reviewed; the coordinator automates the mechanics (branch name, PR/MR via `gh`/`glab`, description from template) so it stays fast. Consequence: task execution touches two repos — code PR/MR in the code repo + record PR/MR in the harness repo.
 - **Resolved (2026-12-14):** artifacts folder = `sdlc/<project-id>/{epics,tasks,spikes}/<ticket>-<slug>/` (built in Phase 4a). User-config identity → task `owner`: **name and surname** — `developer.name` in `.mds-user-config.yaml`, captured at install by the `capture-identity` step (detected from git, confirmed or corrected, optional handle, skippable); `/mds-resume-work` matches `owner` against it. **Email rejected as owner key (2026-12-14): multiple emails can be attached to one account — the git email is kept in the config as the commit identity only.**
 
+## 15. Metrics + usage tracking (Phase 8)
+
+**Current status (2026-12-30):** the core is implemented on PR #5, which is open
+and not merged. Fixture tests and a GitHub Actions workflow are on the branch;
+live ADE stores are not used by CI. The review-fix revision addresses the
+reproduced PR #5 findings and passes 151 metrics + 19 customization fixture
+tests; fresh focused reviews passed with no remaining findings. Live
+attribution checks remain open.
+
+Per-task LLM usage capture. Decisions (2026-12-17/18):
+
+- **Tokens only — no price table.** Cost computation was skipped by developer
+  decision; `metrics.jsonl` records tokens, model, provider, agent, task,
+  session, message, ts (+ optional reasoning / duration / TTFT / status).
+  Derive costs downstream if needed.
+- **Hook triggers, no daemon.** Thin per-ADE triggers (opencode plugin, omp
+  extension, claude-code `Stop` hook) invoke one shared Python tool
+  (`.agents/tools/metrics/mds_metrics.py`) that reads each ADE's native usage
+  store (read-only) and appends to the task's committed `metrics.jsonl`.
+  Triggers re-check the tool path per event — no restart needed after merge.
+- **Verification:** fixture tests cover reader attribution, deduplication and
+  reconciliation, task-scoped state, partial lines, same-inode rewrites,
+  database replacement, escaped SQLite URIs, corrupt-store failures, strict
+  metrics reads, finite tokens, Cursor estimates and stale-state recurrence
+  recovery, latest/peak reporting, VS Code write-ahead and partial-write
+  recovery, concurrent flushing, rendering, summary, rollup, doctor legacy
+  discovery, and trigger materialization. Customization tests cover
+  symlink-safe destinations, shell quoting, exact per-workspace hooks, strict
+  verification, settings conflicts, and safe deselection. Live ADE stores are
+  not used by CI, and live task attribution remains unverified for copilot-cli,
+  grok, Cursor, and VS Code Insiders.
+- **Per task dir.** `metrics.jsonl` (append-only; JSONL not `.json` —
+  crash-safe + concurrent-ADE-safe) + rendered `metrics.md`, committed in the
+  task's `sdlc/` dir. Attribution via the worktree convention
+  `.worktrees/<project>/<task>/<repo>`; sessions outside task worktrees are
+  not captured.
+- **ADE coverage:** opencode = location-aware event flush; omp = user-level
+  extension with task-scoped throttling and unthrottled turn end;
+  claude-code = per-turn `Stop` hook; copilot-cli =
+  per-request SQLite reader (fixture-tested); grok TUI and headless = per-turn
+  `turn_completed` reader (fixture-tested); cursor = **estimated** via
+  context-window occupancy (`contextTokensUsed` — input/prompt side,
+  cumulative; no per-message tokens; ADR 0002); VS Code Insiders Copilot Chat
+  = native-group reader with exact same-source accounting records, at most one
+  per group, plus write-ahead crash recovery (ADR 0005); stable VS Code = gap
+  because its extension API/OTel path is not wired. Gaps +
+  limits are reported in `docs/metrics.md`.
+- **PRD:** the "hook configs by default" exclusion now blesses per-ADE
+  metrics-capture triggers as the one exception.
+
 ## Jargon
 
 - **Team harness repo** (team repo): the team's own copy of mds-harness. `.mds-harness` `origin` points here. Seeded from a pinned release at install; carries team data (`config.yaml`, customizations, `repos-data/`). Updates merge new upstream releases into its `main`.
@@ -284,4 +334,4 @@ repositories:
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-14): `main` is canonical at the v1.0.0 merge commit (`bb9452f`); Phases 0–7 merged via PR #1. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). Next: Phase 8 (metrics/cost) — see `implementation-plan.md`.
+- Current repo state (2026-12-30): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). The PR #5 review-fix revision is implemented with 151 metrics + 19 customization tests; fresh focused reviews passed with no remaining findings. Live attribution checks and stable/Windows VS Code verification stay in this branch's backlog.

@@ -12,8 +12,9 @@ means no ADEs are checked.
 ## What it checks
 
 - `.agents/` is a real directory (not a symlink, not missing).
-- Every file in the effective set exists under `.agents/` with content matching
-  its winning source (a customization's file wins over the harness default).
+- Every file in the effective set is a real file under `.agents/` with content
+  matching its winning source (a customization's file wins over the harness
+  default); symlinks are rejected.
 - The project-root `AGENTS.md` links to `.agents/AGENTS.md` (when an
   `AGENTS.md` is in the effective set).
 - Each selected ADE's links point at the workspace effective set:
@@ -21,6 +22,9 @@ means no ADEs are checked.
   `.github/prompts/<name>.prompt.md` → `../../.agents/commands/<name>.md`;
   `cursor` → `.cursor/skills/<name>/SKILL.md` → `../../../.agents/commands/<name>.md`.
   Links of ADEs that are not selected are not checked.
+- Selected metrics triggers are real, non-symlink files whose content matches
+  the harness source. The Claude Stop hook must contain this workspace's exact
+  quoted tool command, not merely any command containing `mds_metrics.py`.
 
 ## Run
 
