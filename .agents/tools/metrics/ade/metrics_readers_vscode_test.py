@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from urllib.parse import quote
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import mds_metrics
 import metrics_core as core
 import metrics_paths as paths

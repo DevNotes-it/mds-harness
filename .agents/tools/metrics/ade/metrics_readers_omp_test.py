@@ -2,7 +2,11 @@
 """Fixture tests for MetricsOmpTest."""
 
 import json
+import sys
 import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import mds_metrics
 from ade import omp as omp_reader
