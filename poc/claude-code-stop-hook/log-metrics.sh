@@ -2,10 +2,11 @@
 # Stop hook: appends one JSONL line per assistant model-call (not just the last one
 # per turn) to ~/.claude/metrics.jsonl. A single user turn can involve several
 # tool-loop round trips, each its own API call with its own usage - we track a
-# per-session line offset into the transcript so every call since the previous
-# Stop gets logged. Claude Code's transcript can replay identical lines (same
-# message id, same usage) across resumes/compaction, so we also keep a
-# per-session "seen" set of message ids and skip anything already logged.
+# per-session transcript signature and line offset into the transcript so every
+# call since the previous Stop gets logged. Claude Code's transcript can replay
+# identical lines (same message id, same usage) across resumes/compaction, so we
+# also keep a per-session "seen" set of message ids and skip anything already
+# logged.
 set -euo pipefail
 
 input="$(cat)"
@@ -19,13 +20,33 @@ state_dir="$HOME/.claude/hooks/state"
 mkdir -p "$state_dir"
 state_file="$state_dir/$session_id.offset"
 seen_file="$state_dir/$session_id.seen"
+lock_file="$state_dir/$session_id.lock"
+
+# Parallel Stop hooks for one session serialize instead of racing the offset and
+# seen-file updates.
+exec 9>"$lock_file"
+if ! flock -w 30 9; then
+  echo "claude-stop-hook: timed out acquiring state lock: $lock_file" >&2
+  exit 1
+fi
+
 touch "$seen_file"
 
+# Device/inode/size/mtime/ctime detects truncation, same-length replacement, and
+# in-place rewrites even when the line count is unchanged.
+transcript_signature="$(stat -c '%d:%i:%s:%Y:%Z' "$transcript")"
 total=$(wc -l < "$transcript" | tr -d ' ')
+stored_signature=""
 offset=0
-[ -f "$state_file" ] && offset=$(cat "$state_file" 2>/dev/null || echo 0)
+if [ -f "$state_file" ]; then
+  stored_signature="$(sed -n '1p' "$state_file" 2>/dev/null || true)"
+  offset="$(sed -n '2p' "$state_file" 2>/dev/null || true)"
+fi
 case "$offset" in '' | *[!0-9]*) offset=0 ;; esac
-[ "$offset" -gt "$total" ] && offset=0   # transcript was truncated/rewritten (e.g. compaction)
+if [ "$stored_signature" != "$transcript_signature" ] || \
+   [ "$offset" -gt "$total" ]; then
+  offset=0
+fi
 
 if [ "$offset" -lt "$total" ]; then
   out="$HOME/.claude/metrics.jsonl"
@@ -58,4 +79,4 @@ if [ "$offset" -lt "$total" ]; then
       done
 fi
 
-echo "$total" > "$state_file"
+printf '%s\n%s\n' "$transcript_signature" "$total" > "$state_file"

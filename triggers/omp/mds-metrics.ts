@@ -3,14 +3,14 @@
  *
  * Thin trigger only: on assistant messages / turn end it invokes the shared
  * Python tool `<workspace>/.mds-harness/.agents/tools/metrics/mds_metrics.py
- * flush --source omp`. All data logic lives in the tool; this file holds
- * none, so an omp update can only break the trigger, never the capture
- * pipeline.
+ * flush --source omp`. All data logic lives in the tool; this file holds none,
+ * so an omp update can only break the trigger, never the capture pipeline.
  *
- * Materialized to `<workspace>/.omp/extensions/mds-metrics.ts` by the install
- * default-setup step (see sdlc spec §4/§5). Limitation (v1): omp loads
- * project extensions from the launch directory — sessions launched outside
- * the workspace root won't carry this trigger.
+ * The install materializes this file in the user-level OMP extension
+ * directory (`~/.omp/agent/extensions/`) because project `.omp/extensions`
+ * discovery is launch-directory-only. Each event resolves its own cwd, so the
+ * same user-level extension can capture any MDS task worktree on the machine.
+ * Throttling is scoped to the resolved task; `turn_end` is never throttled.
  */
 import { existsSync } from "node:fs"
 import path from "node:path"
@@ -23,7 +23,7 @@ type Resolved = { taskDir: string; worktree: string; workspace: string }
 function resolveTask(dir: string): Resolved | null {
   // Worktree convention: <workspace>/.worktrees/<project>/<task>/<repo>[...]
   const parts = path.resolve(dir).split(path.sep)
-  const wi = parts.lastIndexOf(".worktrees")
+  const wi = parts.indexOf(".worktrees")
   if (wi === -1 || parts.length - wi < 4) return null
   const project = parts[wi + 1]
   const task = parts[wi + 2]
@@ -42,19 +42,22 @@ function resolveTask(dir: string): Resolved | null {
 }
 
 export default function (pi: ExtensionAPI) {
-  let lastRun = 0 // module scope: shared across sessions and subagents
+  // Keyed by task, not by module: concurrent task worktrees cannot consume
+  // each other's throttle window.
+  const lastRun = new Map<string, number>()
 
-  const run = async (cwd: string) => {
-    const now = Date.now()
-    if (now - lastRun < THROTTLE_MS) return
-    lastRun = now
+  const run = async (cwd: string, immediate = false) => {
     const task = resolveTask(cwd)
     if (!task) return
-    // Re-checked per trigger: the tool appears in the main checkout when the
-    // metrics feature merges — no restart needed.
+    const key = task.taskDir
+    const now = Date.now()
+    if (!immediate && now - (lastRun.get(key) ?? 0) < THROTTLE_MS) return
+    // Re-checked per trigger: the tool appears in the main checkout when
+    // the metrics feature merges — no restart needed.
     const tool = path.join(task.workspace, ".mds-harness", ".agents",
       "tools", "metrics", "mds_metrics.py")
     if (!existsSync(tool)) return
+    lastRun.set(key, now)
     try {
       await pi.exec("python3", [
         tool, "flush", "--source", "omp",
@@ -66,9 +69,9 @@ export default function (pi: ExtensionAPI) {
   }
 
   pi.on("assistant_message", async (_event, ctx) => {
-    await run(ctx.cwd)
+    await run(ctx.cwd, false)
   })
   pi.on("turn_end", async (_event, ctx) => {
-    await run(ctx.cwd)
+    await run(ctx.cwd, true)
   })
 }
