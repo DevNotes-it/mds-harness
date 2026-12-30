@@ -258,8 +258,10 @@ repositories:
 
 **Current status (2026-12-30):** the core is implemented on PR #5, which is open
 and not merged. Fixture tests and a GitHub Actions workflow are on the branch;
-live ADE stores are not used by CI. The VS Code and Cursor hardening revision
-passed its focused review with no findings; live attribution checks remain open.
+live ADE stores are not used by CI. The review-fix revision addresses the
+reproduced PR #5 findings and passes 151 metrics + 19 customization fixture
+tests; fresh focused reviews passed with no remaining findings. Live
+attribution checks remain open.
 
 Per-task LLM usage capture. Decisions (2026-12-17/18):
 
@@ -272,21 +274,25 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   (`.agents/tools/metrics/mds_metrics.py`) that reads each ADE's native usage
   store (read-only) and appends to the task's committed `metrics.jsonl`.
   Triggers re-check the tool path per event — no restart needed after merge.
-- **Verification:** fixture tests cover reader attribution, deduplication,
-  task-scoped watermarks and file offsets, partial lines, Cursor estimates,
-  latest/peak reporting, VS Code write-ahead and partial-write recovery,
-  concurrent flushing, rendering, summary,
-  rollup, doctor legacy discovery, and trigger materialization. Legacy
-  database-global watermarks are ignored during the transition; existing message
-  IDs and legacy fingerprints prevent duplicate entries. Live ADE stores are not
-  used by CI, and live task attribution remains unverified for copilot-cli,
+- **Verification:** fixture tests cover reader attribution, deduplication and
+  reconciliation, task-scoped state, partial lines, same-inode rewrites,
+  database replacement, escaped SQLite URIs, corrupt-store failures, strict
+  metrics reads, finite tokens, Cursor estimates and stale-state recurrence
+  recovery, latest/peak reporting, VS Code write-ahead and partial-write
+  recovery, concurrent flushing, rendering, summary, rollup, doctor legacy
+  discovery, and trigger materialization. Customization tests cover
+  symlink-safe destinations, shell quoting, exact per-workspace hooks, strict
+  verification, settings conflicts, and safe deselection. Live ADE stores are
+  not used by CI, and live task attribution remains unverified for copilot-cli,
   grok, Cursor, and VS Code Insiders.
 - **Per task dir.** `metrics.jsonl` (append-only; JSONL not `.json` —
   crash-safe + concurrent-ADE-safe) + rendered `metrics.md`, committed in the
   task's `sdlc/` dir. Attribution via the worktree convention
   `.worktrees/<project>/<task>/<repo>`; sessions outside task worktrees are
   not captured.
-- **ADE coverage:** opencode / omp / claude-code = per message; copilot-cli =
+- **ADE coverage:** opencode = location-aware event flush; omp = user-level
+  extension with task-scoped throttling and unthrottled turn end;
+  claude-code = per-turn `Stop` hook; copilot-cli =
   per-request SQLite reader (fixture-tested); grok TUI and headless = per-turn
   `turn_completed` reader (fixture-tested); cursor = **estimated** via
   context-window occupancy (`contextTokensUsed` — input/prompt side,
@@ -328,4 +334,4 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-30): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). The VS Code and Cursor hardening revision passed focused review. Live attribution checks and stable/Windows VS Code verification stay in this branch's backlog.
+- Current repo state (2026-12-30): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). The PR #5 review-fix revision is implemented with 151 metrics + 19 customization tests; fresh focused reviews passed with no remaining findings. Live attribution checks and stable/Windows VS Code verification stay in this branch's backlog.

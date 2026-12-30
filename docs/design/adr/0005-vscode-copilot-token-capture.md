@@ -108,11 +108,13 @@ not authorize attribution or fallback.
 - JSONL appends are newline-safe. If a crash leaves a partial final line, the
   next append terminates that line before writing recovered rows. Malformed
   fragments are preserved and ignored by readers rather than concatenated with
-  new JSON.
+  new JSON. An unreadable metrics file is a fatal flush/render error rather
+  than an empty result. Corrupt SQLite stores raise a controlled source error;
+  every SQLite path is opened through an escaped read-only URI.
 
 ## Verification
 
-The complete metrics fixture suite contains 134 tests. The synthetic VS Code
+The complete metrics fixture suite contains 151 tests. The synthetic VS Code
 fixtures cover mirrored native databases and replicated companion records,
 cost-only differences, non-cost conflicts, sequence collisions with distinct
 usage IDs, exact field enrichment and optional-field fallbacks, checkpoint-only
@@ -124,7 +126,8 @@ the JSONL append, partial appends, and missing or empty state recovery across
 task layouts and with a missing registry. Additional regressions cover
 canonical lowercase accounting IDs, type-preserving native/metadata identities,
 raw pending-entry schema validation, and damaged or null Cursor metadata in the
-related reader suites. The final focused review passed with no findings.
+related reader suites. The 2026-12-30 review-fix revision passed fresh focused
+reviews with no remaining findings.
 
 The native scans establish schema and identity behavior only. They do not
 establish live attribution to an MDS task worktree. Stable VS Code and

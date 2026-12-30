@@ -46,9 +46,10 @@ only, with no price table.
 (opencode, omp, claude-code) → shared tool → `metrics.jsonl` + rendered
 `metrics.md` is implemented on PR #5, which remains open. Tokens only; no price
 table. Fixture tests and GitHub Actions checks are included on the branch. The
-VS Code Insiders reader and the Cursor/VS Code hardening revision have passed
-fixture gates and focused review. See `.memory/implementation-plan.md` → Phase 8
-and `docs/metrics.md`.
+2026-12-30 review-fix revision addresses the reproduced PR #5 findings and
+passes 151 metrics + 19 customization tests and fresh focused reviews with no
+remaining findings.
+See `.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
 
 **Remaining backlog (resume pointers):**
 
@@ -57,8 +58,9 @@ and `docs/metrics.md`.
 - **Metrics follow-ups** — copilot-cli, grok TUI/headless, VS Code Insiders
   Copilot Chat, and Cursor estimate-only capture are implemented with fixture
   coverage, including late-attribution, stable-snapshot, latest/peak, cross-task
-  ledger, concurrent flushes, partial writes, write-ahead crash recovery, and
-  missing-state reconstruction across task layouts; live task attribution and
+  ledger, concurrent flushes, partial writes, write-ahead crash recovery,
+  missing-state reconstruction, full native reconciliation, strict read
+  failures, and the PR #5 trigger-safety hardening; live task attribution and
   the `mds_metrics.py` file split remain follow-ups.
 - **Worktree convention** — ADR 0004 and its task artifacts are being handled in
   separate `worktree-convention` PRs; do not mix them into PR #5.

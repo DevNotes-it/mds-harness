@@ -18,14 +18,17 @@ selected ADE's read location:
 
 | Selected ADE | Trigger installed at |
 | --- | --- |
-| `opencode` | `.opencode/plugins/mds-metrics/` |
-| `omp` | `.omp/extensions/mds-metrics.ts` |
-| `claude-code` | `~/.claude/settings.json` Stop hook |
+| `opencode` | `<workspace>/.opencode/plugins/mds-metrics/` |
+| `omp` | `~/.omp/agent/extensions/mds-metrics.ts` (user level) |
+| `claude-code` | `~/.claude/settings.json` Stop hook (exact per-workspace command) |
 
 `vscode`, `copilot-cli`, `grok`, and `cursor` have no shipped trigger. Their
 native readers are available on demand; this does not imply background capture.
 Change the ADE selection in `.mds-user-config.yaml`, then re-run Default setup
-(or `/mds-update`) to add or remove triggers.
+(or `/mds-update`) to add or remove triggers. Removal is conservative: a
+symlinked or user-modified trigger destination is reported as a conflict and
+left in place. The OMP user-level trigger uses the default agent directory;
+custom OMP profiles or `PI_CODING_AGENT_DIR` installations are not managed.
 
 ### 2. Run — when they execute
 
@@ -36,13 +39,14 @@ read-only and appends to the task's `metrics.jsonl`.
 
 | Trigger | Fires on |
 | --- | --- |
-| opencode | message events → flush (per message) |
-| omp | assistant message / turn end → flush |
+| opencode | all public events; event location is preferred over the plugin load directory, with task-scoped throttling and an unthrottled flush on V2 `session.execution.*` / `session.step.ended` events |
+| omp | `assistant_message` with task-scoped throttling; `turn_end` always flushes |
 | claude-code | per turn (`flush --auto`) |
 
 They re-check the tool path on every event, so capture begins automatically
 once the tool is on `main`. An ADE update can break a trigger, never the capture
-pipeline.
+pipeline. `/mds-close-work` performs a best-effort terminal drain before
+rendering, so a suppressed trailing event cannot strand the task's last usage.
 
 ### 3. Store — where the data goes
 
@@ -71,12 +75,17 @@ model inference. Per ADE:
 | cursor | `state.vscdb` → `composerData:<id>` + workspace metadata | `contextTokensUsed` and `contextTokenLimit` | cumulative estimate; latest/peak per conversation; no model split |
 | vscode | Insiders `agentSessionData/*/session.db` + companion `events.jsonl` | native `(sdkSessionId, serviceRequestId)` groups joined to exact same-source accounting usage records | per native group (at most one exact match); event usage fields |
 
-Reads are incremental (watermarks, file offsets, or snapshot digests +
-recurrence-aware message-ID dedup). opencode, copilot-cli, and the JSONL readers
-scope watermarks/offsets by task worktree; legacy database-global watermarks are
-ignored during the
-transition, while existing message IDs and legacy fingerprints prevent
-duplicates. `doctor` reports store/trigger presence and capture counts, including
+Reads are reconciled rather than trusted to monotonic rowids alone. OpenCode
+and copilot-cli fully re-read their task-scoped native rows so in-place token
+revisions and database replacement/rowid reuse are not missed; JSONL readers
+validate a consumed-byte hash so same-inode rewrites are re-read as well.
+Cursor and VS Code use snapshot digests and persistent native ledgers, with
+metrics-history reconciliation when a final state save fails. Existing message
+IDs and legacy fingerprints prevent duplicates; Claude duplicate IDs use
+last-occurrence reconciliation. Non-finite token values are rejected, all
+SQLite paths use escaped read-only URIs, corrupt SQLite stores fail closed, and
+an unreadable `metrics.jsonl` aborts flush/render instead of producing a zero
+report. `doctor` reports store/trigger presence and capture counts, including
 legacy flat task layouts, but does not prove end-to-end capture.
 opencode / omp / claude-code / copilot-cli give actual per-request tokens;
 grok TUI and headless give persisted per-turn totals; Cursor gives estimates
@@ -186,29 +195,34 @@ python3 .agents/tools/metrics/mds_metrics_test.py
 python3 .agents/tools/customize/mds_customize_test.py
 ```
 
-The current local gate runs 134 metrics tests and 4 customization tests. A
-focused review of the final VS Code and Cursor hardening passed with no
-findings. Fixtures cover reader attribution, deduplication, task-scoped
-watermarks and file offsets, partial lines, grok TUI/headless turns and
-parent-cwd rejection, VS Code mirrored rows, accounting identities, cost-only
-replication, non-cost conflicts, late exact events, workspace/context conflicts,
-cross-task ledger idempotency, concurrent processes, write-ahead and
-partial-write crash recovery, and missing-state recovery across task layouts
-and registries; Cursor snapshots, damaged and null metadata, Windows/WSL URIs,
-estimate reporting, summary, rendering, rollup, and trigger materialization.
-Live ADE stores are intentionally not used by CI.
+The current local gate runs 151 metrics tests and 19 customization tests.
+Fixtures cover reader attribution, deduplication and reconciliation, task-scoped
+state, partial lines, same-inode rewrites, database replacement, escaped SQLite
+URIs, corrupt-store failures, strict metrics reads, non-finite rejection, grok
+TUI/headless turns and parent-cwd rejection, VS Code mirrored rows, accounting
+identities, cost-only replication, non-cost conflicts, late exact events,
+workspace/context conflicts, cross-task ledger idempotency, concurrent
+processes, write-ahead and partial-write crash recovery, and missing-state
+recovery across task layouts and registries; Cursor snapshots, damaged and null
+metadata, Windows/WSL URIs, estimate reporting, summary, rendering, and rollup.
+Customization fixtures cover symlink-safe trigger destinations, shell-quoted
+workspace paths, exact per-workspace Claude hooks, strict trigger verification,
+settings-shape conflicts, and safe deselection. Live ADE stores are
+intentionally not used by CI.
 
 ## Task-close token summary
 
-At `/mds-close-work`, an existing `metrics.jsonl` is rendered before worktree
-cleanup and a compact summary is added to the close notes:
+At `/mds-close-work`, trigger-backed sources get a best-effort terminal drain
+before an existing `metrics.jsonl` is rendered; the summary is added to the close
+notes:
 
-1. `mds_metrics.py render --task <task-dir>` writes the per-model, per-agent,
+1. Best-effort `flush --auto` for opencode, omp, and claude-code.
+2. `mds_metrics.py render --task <task-dir>` writes the per-model, per-agent,
    per-source report to `metrics.md`.
-2. `mds_metrics.py summary --task <task-dir>` prints actual totals and per-model
+3. `mds_metrics.py summary --task <task-dir>` prints actual totals and per-model
    breakdowns. Estimated snapshots are called out separately with per-conversation
    latest/peak context values and excluded from actual totals.
-3. Missing metrics do not block closure.
+4. Missing metrics do not block closure.
 
 | Source | Close-note granularity |
 | --- | --- |
@@ -229,8 +243,9 @@ cleanup and a compact summary is added to the close notes:
 
 ## Limits
 
-- **omp**: project extensions load from the launch directory — sessions started
-  outside the workspace root do not carry the trigger (v1 limitation).
+- **omp**: the trigger is installed in the default user-level extension
+  directory, so launch-directory discovery no longer limits it to the workspace
+  root. Custom OMP profiles and `PI_CODING_AGENT_DIR` locations are not managed.
 - **Idempotent**: repeated flushes do not double-count captured records;
   `doctor` can flag stores with no captured records.
 - **VS Code v1 scope**: checkpoint-only and cross-source/subagent groups stay

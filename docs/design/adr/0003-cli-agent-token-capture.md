@@ -89,7 +89,10 @@ identical `usage`, different `uuid`/`timestamp`), so it **over-counted ~2.3×**
 (verified: 14,889 / 18,083 vs. the correct 6,377 / 9,431). The second added a
 persistent per-session seen-set (keyed on `message.id`, content-hash fallback
 for null ids) that dedups correctly — **verified exact** (4 entries /
-in=670 / out=280 on a synthetic duplicate transcript; idempotent on re-run).
+in=670 / out=280 on a synthetic duplicate transcript; idempotent on re-run). A
+final hardening serializes each session's offset/seen updates with `flock` and
+stores a transcript device/inode/size/mtime/ctime signature, so parallel runs
+cannot race and same-length or same-inode transcript replacements are re-read.
 
 A snapshot of the final hook + its config + the verification is kept at
 [`poc/claude-code-stop-hook/`](../../../poc/claude-code-stop-hook/). Even
@@ -154,9 +157,14 @@ to tasks via the worktree convention; it remains the path to use.
 - claude-code uses the existing `read_claude` transcript reader (PR #5); a
   per-turn Stop-hook logger is **not** added (it undercounts and is
   orphaned).
-- **Integration status (2026-12-29):** claude-code, copilot-cli, and grok
+- **Integration status (2026-12-30):** claude-code, copilot-cli, and grok
   TUI/headless readers are implemented in `mds_metrics.py` and covered by
-  synthetic fixtures. copilot-cli uses per-worktree SQLite rowid watermarks;
-  grok uses per-worktree file offsets and per-model `turn_completed` entries.
-  Fixture success does not establish live task attribution. VS Code Insiders
-  Copilot Chat is covered separately by ADR 0005; stable VS Code remains a gap.
+  synthetic fixtures. Claude duplicate message IDs are reconciled
+  last-occurrence-wins, including a corrected usage replay after an earlier
+  flush. copilot-cli fully re-reads its task-scoped rows so database
+  replacement and rowid reuse cannot strand new usage; grok uses
+  per-worktree consumed-byte hashes and per-model `turn_completed` entries.
+  Corrupt SQLite stores fail closed rather than crashing or silently producing
+  an empty report. Fixture success does not establish live task attribution.
+  VS Code Insiders Copilot Chat is covered separately by ADR 0005; stable VS
+  Code remains a gap.

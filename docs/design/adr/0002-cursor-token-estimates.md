@@ -62,7 +62,10 @@ billing-grade.
   worktree so a shared task directory cannot import another worktree's native
   history. Unscoped legacy rows reserve IDs for collision avoidance but do not
   advance native history. Non-dry Cursor flushes require an explicit or
-  workspace-detected persistent state file.
+  workspace-detected persistent state file. If an append succeeds but the final
+  state save fails, committed metrics are treated as recovery history so a
+  stale in-memory `last` cannot suppress a later recurrence of an older
+  occupancy snapshot.
 - Legacy JSONL rows without `snapshot_observation` remain opaque semantic
   history. Normalized timestamps have only second precision and are never used
   as native duplicate proof, so subsecond recurrences are retained. Without the
@@ -83,7 +86,9 @@ billing-grade.
   attributed to separate worktrees. Windows drive and UNC paths are compared
   case-insensitively without collapsing UNC into the POSIX namespace. Damaged
   SQLite/JSON metadata and wrong non-null shapes veto the attribution aggregate;
-  explicit null optional metadata containers are treated as absent. Live task
+  malformed `composerData` remains an invalid observation instead of becoming an
+  empty dictionary. Explicit null optional metadata containers are treated as
+  absent. Live task
   attribution remains unverified because the inspected token-bearing conversation
   was `empty-window` and other records lacked a usable task mapping.
 

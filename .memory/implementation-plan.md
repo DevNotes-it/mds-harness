@@ -135,8 +135,10 @@ no cost computation.** Trigger capture (opencode, omp, claude-code) and
 on-demand native readers (copilot-cli, grok TUI/headless, VS Code Insiders,
 Cursor estimates) → shared Python tool → per-task `metrics.jsonl` + rendered
 `metrics.md` + compact
-`summary`. The current revision's fixture gates and focused review pass; live
-task attribution remains a verification follow-up for the on-demand readers.
+`summary`. The 2026-12-30 review-fix revision addresses the reproduced PR #5
+findings and passes 151 metrics + 19 customization fixture tests; fresh
+focused reviews passed with no remaining findings. Live task attribution
+remains a verification follow-up for the on-demand readers.
 
 **The 2026-12-14 deferral is superseded.** Its grounding analysis was resolved
 by the current design:
@@ -180,6 +182,15 @@ by the current design:
 - [x] OpenCode V2 type-based role filtering, OMP/Claude cross-task offset
       regressions, legacy flat doctor discovery, and project-qualified rollup
       keys; all are covered by synthetic fixtures.
+- [x] PR #5 review-fix hardening: full OpenCode/copilot-cli reconciliation,
+      JSONL consumed-byte rewrite detection, Claude last-wins reconciliation,
+      escaped read-only SQLite URIs, controlled corrupt-store failures, strict
+      metrics reads, finite token validation, Cursor invalid-JSON veto and
+      stale-state recurrence recovery, OpenCode V1 timestamp normalization,
+      symlink-safe trigger materialization/removal, shell-quoted workspace
+      paths, exact per-workspace Claude hooks, strict trigger verification,
+      settings-shape conflict reporting, user-level OMP discovery, task-scoped
+      throttling, and terminal close-work drains.
 - [x] `docs/metrics.md` (lifecycle: install → run → store) + index.
 - [x] VS Code Insiders capture (ADR 0005), stable-VS Code gap, and Cursor
       estimated-capture handling (ADR 0002) reported in `docs/metrics.md`;
