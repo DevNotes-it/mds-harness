@@ -81,7 +81,9 @@ billing-grade.
   a task. Records are aggregated across discovered stores before attribution;
   same-ID disjoint direct/metadata paths are rejected globally rather than
   attributed to separate worktrees. Windows drive and UNC paths are compared
-  case-insensitively without collapsing UNC into the POSIX namespace. Live task
+  case-insensitively without collapsing UNC into the POSIX namespace. Damaged
+  SQLite/JSON metadata and wrong non-null shapes veto the attribution aggregate;
+  explicit null optional metadata containers are treated as absent. Live task
   attribution remains unverified because the inspected token-bearing conversation
   was `empty-window` and other records lacked a usable task mapping.
 

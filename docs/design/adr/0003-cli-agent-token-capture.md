@@ -158,5 +158,5 @@ to tasks via the worktree convention; it remains the path to use.
   TUI/headless readers are implemented in `mds_metrics.py` and covered by
   synthetic fixtures. copilot-cli uses per-worktree SQLite rowid watermarks;
   grok uses per-worktree file offsets and per-model `turn_completed` entries.
-  Fixture success does not establish live task attribution. VS Code Copilot
-  Chat remains unwired.
+  Fixture success does not establish live task attribution. VS Code Insiders
+  Copilot Chat is covered separately by ADR 0005; stable VS Code remains a gap.

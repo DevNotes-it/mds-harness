@@ -132,10 +132,11 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 **Status:** implemented on `feat/per-task-metrics` (PR #5, open; not merged).
 **Tokens only — the price table was skipped by developer decision (2026-12-17);
 no cost computation.** Trigger capture (opencode, omp, claude-code) and
-on-demand native readers (copilot-cli, grok TUI/headless, Cursor estimates) →
-shared Python tool → per-task `metrics.jsonl` + rendered `metrics.md` + compact
-`summary`. Local fixture gates pass; live task attribution remains a
-verification follow-up for the on-demand readers.
+on-demand native readers (copilot-cli, grok TUI/headless, VS Code Insiders,
+Cursor estimates) → shared Python tool → per-task `metrics.jsonl` + rendered
+`metrics.md` + compact
+`summary`. The current revision's fixture gates and focused review pass; live
+task attribution remains a verification follow-up for the on-demand readers.
 
 **The 2026-12-14 deferral is superseded.** Its grounding analysis was resolved
 by the current design:
@@ -148,8 +149,9 @@ by the current design:
    interception, no daemon.
 3. *"Per-ADE capture is a research spike"* → the spike is done: 6 ADEs
    surveyed; opencode/omp/claude-code captured per message; copilot-cli and
-   grok TUI/headless have fixture-tested native readers; cursor = estimated
-   via context-window occupancy (ADR 0002); vscode = gap (reported in docs).
+   grok TUI/headless have fixture-tested native readers; VS Code Insiders
+   Copilot Chat is covered by ADR 0005; cursor = estimated via context-window
+   occupancy (ADR 0002); stable vscode remains a reported gap.
 
 **Current branch contents:**
 
@@ -169,15 +171,19 @@ by the current design:
       legacy database-global watermarks are ignored during transition.
 - [x] copilot-cli SQLite reader with late-`cwd` watermark handling and UTC
       timestamp normalization; grok TUI/headless `turn_completed` reader with
-      per-model `model_calls`; Cursor estimate-only snapshots with stable
-      semantic IDs, Windows/WSL discovery, and latest/peak per-conversation
-      reporting.
+      per-model `model_calls`; VS Code Insiders native-group reader with exact
+      same-source accounting records, a locked write-ahead ledger, persistent
+      task registry, and partial/cross-layout crash recovery (ADR 0005);
+      Cursor estimate-only
+      snapshots with stable semantic IDs, Windows/WSL discovery, and
+      latest/peak per-conversation reporting.
 - [x] OpenCode V2 type-based role filtering, OMP/Claude cross-task offset
       regressions, legacy flat doctor discovery, and project-qualified rollup
       keys; all are covered by synthetic fixtures.
 - [x] `docs/metrics.md` (lifecycle: install → run → store) + index.
-- [x] vscode gap + cursor estimated-capture handling (ADR 0002) reported in
-      `docs/metrics.md`; live attribution limitations are explicit.
+- [x] VS Code Insiders capture (ADR 0005), stable-VS Code gap, and Cursor
+      estimated-capture handling (ADR 0002) reported in `docs/metrics.md`;
+      live attribution limitations are explicit.
 - [x] `/mds-close-work` renders `metrics.md` and adds `summary` output to close
       notes; missing metrics do not block closure.
 
@@ -199,9 +205,10 @@ than live ADE data.
 Planned follow-ons to the metrics feature (tracked, not yet built):
 
 - [ ] **Live ADE verification** — demonstrate task attribution for copilot-cli,
-      grok TUI/headless, and Cursor using a real task worktree; fixture tests
-      do not establish live attribution. VS Code Copilot Chat remains a
-      separate reader gap.
+      grok TUI/headless, VS Code Insiders, and Cursor using a real task
+      worktree; fixture tests do not establish live attribution. Stable and
+      Windows-native VS Code stores, plus cross-source/checkpoint-only VS Code
+      groups, remain separate verification gaps.
 - [ ] **File split** — split `mds_metrics.py` (~1,400 lines) into
       `metrics_core.py` (schema + helpers + `tail_jsonl`) / `metrics_readers.py`
       (opencode / omp / claude readers) / `mds_metrics.py` (entry: state +

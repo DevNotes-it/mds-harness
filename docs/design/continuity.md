@@ -45,18 +45,21 @@ only, with no price table.
 **Phase 8 status:** core per-task token capture via per-ADE triggers
 (opencode, omp, claude-code) → shared tool → `metrics.jsonl` + rendered
 `metrics.md` is implemented on PR #5, which remains open. Tokens only; no price
-table. Fixture tests and GitHub Actions checks are included on the branch. See
-`.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
+table. Fixture tests and GitHub Actions checks are included on the branch. The
+VS Code Insiders reader and the Cursor/VS Code hardening revision have passed
+fixture gates and focused review. See `.memory/implementation-plan.md` → Phase 8
+and `docs/metrics.md`.
 
 **Remaining backlog (resume pointers):**
 
 - **Per-ADE agent-file generator (4a-gen)** — model/effort config + tiers;
   deferred until the flow proves out (`.memory/implementation-plan.md` → Phase 4).
-- **Metrics follow-ups** — copilot-cli, grok TUI/headless, and Cursor
-  estimate-only capture are implemented with fixture coverage, including
-  late-attribution, stable-snapshot, latest/peak, and cross-task regressions;
-  live task attribution, VS Code Copilot Chat, and the `mds_metrics.py` file
-  split remain follow-ups.
+- **Metrics follow-ups** — copilot-cli, grok TUI/headless, VS Code Insiders
+  Copilot Chat, and Cursor estimate-only capture are implemented with fixture
+  coverage, including late-attribution, stable-snapshot, latest/peak, cross-task
+  ledger, concurrent flushes, partial writes, write-ahead crash recovery, and
+  missing-state reconstruction across task layouts; live task attribution and
+  the `mds_metrics.py` file split remain follow-ups.
 - **Worktree convention** — ADR 0004 and its task artifacts are being handled in
   separate `worktree-convention` PRs; do not mix them into PR #5.
 - **`/mds-recap` command** — session recap (design questions in the backlog

@@ -256,9 +256,10 @@ repositories:
 
 ## 15. Metrics + usage tracking (Phase 8)
 
-**Current status (2026-12-29):** the core is implemented on PR #5, which is open
+**Current status (2026-12-30):** the core is implemented on PR #5, which is open
 and not merged. Fixture tests and a GitHub Actions workflow are on the branch;
-live ADE stores are not used by CI.
+live ADE stores are not used by CI. The VS Code and Cursor hardening revision
+passed its focused review with no findings; live attribution checks remain open.
 
 Per-task LLM usage capture. Decisions (2026-12-17/18):
 
@@ -273,11 +274,13 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   Triggers re-check the tool path per event — no restart needed after merge.
 - **Verification:** fixture tests cover reader attribution, deduplication,
   task-scoped watermarks and file offsets, partial lines, Cursor estimates,
-  latest/peak reporting, rendering, summary, rollup, doctor legacy discovery,
-  and trigger materialization. Legacy database-global watermarks are ignored
-  during the transition; existing message IDs and legacy fingerprints prevent
-  duplicate entries. Live ADE stores are not used by CI, and live task
-  attribution remains unverified for copilot-cli, grok, and Cursor.
+  latest/peak reporting, VS Code write-ahead and partial-write recovery,
+  concurrent flushing, rendering, summary,
+  rollup, doctor legacy discovery, and trigger materialization. Legacy
+  database-global watermarks are ignored during the transition; existing message
+  IDs and legacy fingerprints prevent duplicate entries. Live ADE stores are not
+  used by CI, and live task attribution remains unverified for copilot-cli,
+  grok, Cursor, and VS Code Insiders.
 - **Per task dir.** `metrics.jsonl` (append-only; JSONL not `.json` —
   crash-safe + concurrent-ADE-safe) + rendered `metrics.md`, committed in the
   task's `sdlc/` dir. Attribution via the worktree convention
@@ -287,9 +290,11 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
   per-request SQLite reader (fixture-tested); grok TUI and headless = per-turn
   `turn_completed` reader (fixture-tested); cursor = **estimated** via
   context-window occupancy (`contextTokensUsed` — input/prompt side,
-  cumulative; no per-message tokens; ADR 0002); vscode = gap (Copilot Chat
-  stable API exposes no token usage; the OTel path is not wired). Gaps + limits
-  are reported in `docs/metrics.md`.
+  cumulative; no per-message tokens; ADR 0002); VS Code Insiders Copilot Chat
+  = native-group reader with exact same-source accounting records, at most one
+  per group, plus write-ahead crash recovery (ADR 0005); stable VS Code = gap
+  because its extension API/OTel path is not wired. Gaps +
+  limits are reported in `docs/metrics.md`.
 - **PRD:** the "hook configs by default" exclusion now blesses per-ADE
   metrics-capture triggers as the one exception.
 
@@ -323,4 +328,4 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-29): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). PR #5 review is complete and the branch is pushed; remaining metrics readers and live attribution checks stay in this branch's backlog.
+- Current repo state (2026-12-30): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). The VS Code and Cursor hardening revision passed focused review. Live attribution checks and stable/Windows VS Code verification stay in this branch's backlog.

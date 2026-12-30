@@ -69,7 +69,7 @@ model inference. Per ADE:
 | copilot-cli | `~/.copilot/session-store.db` → `assistant_usage_events` + `sessions` | per-request usage, model/agent, cache, reasoning, duration/TTFT | per request; model split |
 | grok | `~/.grok/sessions/**/updates.jsonl` | TUI and headless `turn_completed` updates with `usage.modelUsage` and `modelCalls` | per turn; per-model entries and optional `model_calls` |
 | cursor | `state.vscdb` → `composerData:<id>` + workspace metadata | `contextTokensUsed` and `contextTokenLimit` | cumulative estimate; latest/peak per conversation; no model split |
-| vscode | none through the stable extension API | — | gap; OTel export is not wired |
+| vscode | Insiders `agentSessionData/*/session.db` + companion `events.jsonl` | native `(sdkSessionId, serviceRequestId)` groups joined to exact same-source accounting usage records | per native group (at most one exact match); event usage fields |
 
 Reads are incremental (watermarks, file offsets, or snapshot digests +
 recurrence-aware message-ID dedup). opencode, copilot-cli, and the JSONL readers
@@ -80,12 +80,15 @@ duplicates. `doctor` reports store/trigger presence and capture counts, includin
 legacy flat task layouts, but does not prove end-to-end capture.
 opencode / omp / claude-code / copilot-cli give actual per-request tokens;
 grok TUI and headless give persisted per-turn totals; Cursor gives estimates
-only; vscode is a gap.
+only; VS Code Insiders gives totals from exact same-source usage records, at
+most one per native group (a turn can contain multiple model calls). Checkpoint-only
+and cross-source/subagent groups remain pending. The stable VS Code extension API
+remains a gap.
 
 The fixture suites do not use live ADE stores or credentials. A fixture pass is
 not evidence of live task attribution for copilot-cli, grok, Cursor, or vscode.
-Grok sessions whose native `cwd` is only a parent workspace are not assigned to
-a nested task worktree.
+Grok and VS Code sessions whose native `cwd` is only a parent workspace are not
+assigned to a nested task worktree.
 
 ## Data format
 
@@ -112,8 +115,30 @@ and composer. Legacy rows without an observation hash retain subsecond
 recurrences because normalized timestamps cannot prove native identity. Unscoped
 legacy rows reserve IDs but are not imported as native history, so they cannot
 suppress a real observation in either worktree of a shared task directory.
+Damaged SQLite/JSON metadata and wrong non-null shapes veto the attribution
+aggregate; explicit null optional metadata containers are treated as absent.
 Cursor non-dry flushes require `--state-file` or an auto-detected workspace
 state file; dry runs remain read-only without one.
+
+VS Code rows use `source="vscode"`, the accounting `sourceSessionId` as
+`session`, and `accounting:<sha256>` as `message`, where the hash covers
+`(sourceSessionId, sequence, usageId)`. `native_turn_id` retains the SQLite
+turn ID. Emitted rows have `vscode_enrichment="usage_record"` and
+`ts_basis="event_timestamp"`; token and enrichment fields come from the exact
+event, with only optional native fallbacks. Checkpoint-only and cross-source
+rows remain pending. Conflicting copies and ambiguous workspace metadata are
+skipped. Non-dry VS Code flushes require a persistent state ledger and use a
+write-ahead pending record before appending; interrupted appends are recovered
+by the owning task, while existing accounting rows restore missing ledger
+identities. Accounting IDs are compared and emitted in lowercase, and native
+and metadata identities retain their JSON/SQLite types. Pending recovery
+validates raw field types before normalization; malformed pending rows are
+skipped. A `<state-file>.lock` serializes stateful flushes through the final
+save. The separate `<state-file>.tasks.json` registry records task directories
+for missing/empty-state recovery, including tasks with different parents.
+JSONL appends terminate a partial trailing line before writing recovered rows;
+malformed fragments are preserved and ignored by readers. Dry runs remain
+read-only without state, locks, or registry writes.
 
 Estimates are reported separately from actual totals. They are cumulative
 context-window occupancy, not per-call usage. Reports show each conversation's
@@ -127,6 +152,7 @@ T=.mds-harness/.agents/tools/metrics/mds_metrics.py
 python3 $T flush --source opencode --auto   # capture now (triggers do this automatically)
 python3 $T flush --source copilot-cli --task <task-dir> --worktree <task-worktree>
 python3 $T flush --source grok --task <task-dir> --worktree <task-worktree>
+python3 $T flush --source vscode --task <task-dir> --worktree <task-worktree>
 python3 $T flush --source cursor --task <task-dir> --worktree <task-worktree>
 python3 $T render --task <task-dir>         # metrics.jsonl -> metrics.md
 python3 $T summary --task <task-dir>        # compact close-note summary
@@ -137,11 +163,16 @@ python3 $T rollup --repo <team-harness-checkout> [--out report.md]
 `rollup` scans `<repo>/sdlc/*/tasks/*/metrics.jsonl`; point `--repo` at the
 checkout containing the task artifacts. Its per-task keys are
 `<project>/<task>` so identical task names in different projects do not collide.
-Use `--cursor-db`, `--copilot-db`, `--grok-sessions`, or the other source-specific
-override flags for nonstandard store locations. The Cursor reader auto-detects
+Use `--cursor-db`, `--copilot-db`, `--grok-sessions`, `--vscode-sessions`,
+`--copilot-session-state`, or the other source-specific override flags for
+nonstandard store locations. The Cursor reader auto-detects
 and reads every discovered Linux, native Windows, and WSL Windows store; an
 explicit `CURSOR_STATE_DB` or `--cursor-db /mnt/c/.../state.vscdb` selects one
-store instead.
+store instead. Cursor and VS Code non-dry flushes require `--state-file` or an
+auto-detected workspace state file so their persistent ledgers can prevent
+cross-task duplicates. VS Code also creates `<state-file>.lock` and
+`<state-file>.tasks.json` runtime artifacts; do not commit them. The default
+`.metrics/` directory is already gitignored.
 Conflicting workspace IDs and same-ID disjoint paths across stores are skipped
 rather than attributed to multiple tasks.
 
@@ -155,11 +186,17 @@ python3 .agents/tools/metrics/mds_metrics_test.py
 python3 .agents/tools/customize/mds_customize_test.py
 ```
 
-Fixtures cover reader attribution, deduplication, task-scoped watermarks and
-file offsets, partial lines, grok TUI/headless turns and parent-cwd rejection,
-Cursor snapshots and Windows/WSL URIs, estimate reporting, summary, rendering,
-rollup, and trigger materialization. Live ADE stores are intentionally not used
-by CI.
+The current local gate runs 134 metrics tests and 4 customization tests. A
+focused review of the final VS Code and Cursor hardening passed with no
+findings. Fixtures cover reader attribution, deduplication, task-scoped
+watermarks and file offsets, partial lines, grok TUI/headless turns and
+parent-cwd rejection, VS Code mirrored rows, accounting identities, cost-only
+replication, non-cost conflicts, late exact events, workspace/context conflicts,
+cross-task ledger idempotency, concurrent processes, write-ahead and
+partial-write crash recovery, and missing-state recovery across task layouts
+and registries; Cursor snapshots, damaged and null metadata, Windows/WSL URIs,
+estimate reporting, summary, rendering, rollup, and trigger materialization.
+Live ADE stores are intentionally not used by CI.
 
 ## Task-close token summary
 
@@ -179,13 +216,13 @@ cleanup and a compact summary is added to the close notes:
 | copilot-cli | per request with model/agent and token fields |
 | grok TUI / headless | per turn with per-model entries |
 | cursor | separate cumulative estimate; no model split |
-| vscode | not captured |
+| vscode | per native group, at most one exact same-source accounting usage record |
 
 ## Graceful degradation (known gaps)
 
 | ADE | Status |
 | --- | --- |
-| vscode | Editor host — capture follows the agent inside it. Claude Code via the VS Code extension (WSL remote) is covered by the claude-code reader + Stop hook. Copilot Chat remains a gap: the stable extension API exposes no token usage; the OTel export (`gen_ai.usage.*`) is not wired. Windows-native claude-code transcripts outside WSL are not read in v1. |
+| vscode | Insiders Copilot Chat reader implemented and fixture-tested through ADR 0005. Only exact same-source accounting usage records are emitted; checkpoint-only and cross-source/subagent groups remain pending. Conflicting copies/metadata and context-ambiguous companion fallback are skipped. Non-dry flushes use a locked write-ahead ledger and task registry. The stable extension API and OTel export remain unwired; stable and Windows-native stores and live MDS attribution are unverified. Claude Code via the VS Code extension is covered separately by the claude-code reader + Stop hook. |
 | cursor | Implemented as **estimated only**. Hooks expose no tokens; per-bubble token counts are zero and `usageData` is empty. The reader uses `contextTokensUsed` as cumulative context occupancy, records `status="estimated"`, and keeps estimates out of actual totals; reports use per-conversation latest/peak values. Live task attribution remains unverified; `empty-window` conversations and known non-worktree metadata are skipped. |
 | copilot-cli | SQLite reader implemented and fixture-tested. Live task attribution is not yet demonstrated. |
 | grok | TUI and headless `turn_completed` readers are implemented and fixture-tested. Headless tasks are captured only when the encoded native `cwd` matches the task worktree; parent-workspace sessions are skipped rather than guessed. Live task attribution is not yet demonstrated. |
@@ -196,5 +233,11 @@ cleanup and a compact summary is added to the close notes:
   outside the workspace root do not carry the trigger (v1 limitation).
 - **Idempotent**: repeated flushes do not double-count captured records;
   `doctor` can flag stores with no captured records.
+- **VS Code v1 scope**: checkpoint-only and cross-source/subagent groups stay
+  pending until the supported exact same-source path can capture them;
+  context-ambiguous companion workspace fallback is skipped rather than
+  reattributing earlier records. Native turn storage can collapse multiple
+  same-source model calls into one group, so v1 does not promise complete
+  per-call history.
 - **No cost**: tokens only. Derive costs downstream from `metrics.jsonl` if
   needed.
