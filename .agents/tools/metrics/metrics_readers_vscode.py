@@ -732,25 +732,6 @@ def read_vscode(sessions_dir, state_root, worktree):
             yield result
 
 
-# --- flush -------------------------------------------------------------------
-
-def _append_jsonl(path, entries):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+b") as fh:
-        # A crashed writer may leave a partial final line. Preserve those bytes,
-        # but terminate that line before appending so the recovered row remains
-        # independently parseable instead of being concatenated onto it.
-        fh.seek(0, os.SEEK_END)
-        if fh.tell() > 0:
-            fh.seek(-1, os.SEEK_END)
-            if fh.read(1) != b"\n":
-                fh.write(b"\n")
-        for entry in entries:
-            payload = json.dumps(entry, separators=(",", ":"),
-                                 default=str, allow_nan=False).encode("utf-8")
-            fh.write(payload + b"\n")
-
-
 def _vscode_ledger_record(entry, accounting_key, task_dir, worktree, status):
     record = {
         "accounting": accounting_key,
