@@ -46,7 +46,8 @@ class MetricsTestCase(unittest.TestCase):
 
     # --- opencode -----------------------------------------------------------
 
-    def make_opencode_db(self, path, session_id="ses_1", directory=None):
+    def make_opencode_db(self, path, session_id="ses_1", directory=None,
+                         message_id="msg_1"):
         con = sqlite3.connect(path)
         con.executescript("""
             CREATE TABLE session (id TEXT PRIMARY KEY, directory TEXT, path TEXT);
@@ -67,7 +68,7 @@ class MetricsTestCase(unittest.TestCase):
             "agent": "build", "finish": "completed", "time": 1797000000000,
         }
         con.execute("INSERT INTO message VALUES (?, ?, ?, 1)",
-                    ("msg_1", session_id, json.dumps(data)))
+                    (message_id, session_id, json.dumps(data)))
         con.commit()
         con.close()
 
@@ -700,6 +701,30 @@ class MetricsTestCase(unittest.TestCase):
         self.assertEqual(entry["model_calls"], 1)
         self.flush("grok", grok_sessions=sessions)
         self.assertEqual(len(self.entries()), 2)
+
+    def test_grok_same_inode_rewrite_uses_last_usage(self):
+        sessions = self.tmp / "grok-rewrite"
+        path = self.make_grok_session(
+            sessions, str(self.worktree),
+            records=[self.grok_record("prompt-rewrite")])
+        self.flush("grok", grok_sessions=sessions)
+        self.assertEqual(self.entries()[0]["tokens"]["input"], 100)
+
+        revised = self.grok_record("prompt-rewrite")
+        values = revised["params"]["update"]["usage"]
+        values["inputTokens"] = 200
+        values["outputTokens"] = 30
+        values["modelUsage"]["grok-model"]["inputTokens"] = 200
+        values["modelUsage"]["grok-model"]["outputTokens"] = 30
+        inode_before = path.stat().st_ino
+        path.write_text(json.dumps(revised) + "\n")
+        self.assertEqual(path.stat().st_ino, inode_before)
+
+        self.flush("grok", grok_sessions=sessions)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["tokens"]["input"], 200)
+        self.assertEqual(entries[0]["tokens"]["output"], 30)
 
     def test_grok_per_model_turn_entries(self):
         sessions = self.tmp / "grok-sessions"
@@ -3997,6 +4022,400 @@ class MetricsTestCase(unittest.TestCase):
         self.assertEqual(report["by_task"]["proj-b/shared"], 1)
         self.assertEqual(report["calls"], 2)
         self.assertEqual(report["input"], 20)
+
+    # --- review regressions --------------------------------------------------
+
+    def test_opencode_in_place_token_update_is_reconciled(self):
+        db = self.tmp / "opencode-update.db"
+        self.make_opencode_db(db)
+        self.flush("opencode", opencode_db=db)
+        self.assertEqual(self.entries()[0]["tokens"]["input"], 60)
+
+        con = sqlite3.connect(db)
+        data = json.loads(con.execute(
+            "SELECT data FROM message WHERE id = 'msg_1'").fetchone()[0])
+        data["tokens"]["input"] = 100
+        data["tokens"]["output"] = 20
+        con.execute("UPDATE message SET data = ? WHERE id = 'msg_1'",
+                    (json.dumps(data),))
+        con.commit()
+        con.close()
+
+        self.flush("opencode", opencode_db=db)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["tokens"],
+                         {"input": 100, "output": 20, "cache_read": 7,
+                          "cache_write": 3})
+
+    def test_opencode_null_tokens_do_not_leak_into_metrics(self):
+        db = self.tmp / "opencode-null-tokens.db"
+        self.make_opencode_db(db)
+        con = sqlite3.connect(db)
+        data = json.loads(con.execute(
+            "SELECT data FROM message WHERE id = 'msg_1'").fetchone()[0])
+        data["tokens"]["input"] = None
+        con.execute("UPDATE message SET data = ? WHERE id = 'msg_1'",
+                    (json.dumps(data),))
+        con.commit()
+        con.close()
+
+        self.flush("opencode", opencode_db=db)
+        entry = self.entries()[0]
+        self.assertEqual(entry["tokens"]["input"], 0)
+        self.assertIsInstance(entry["tokens"]["input"], int)
+
+    def test_opencode_non_finite_non_token_field_is_skipped(self):
+        db = self.tmp / "opencode-infinite-agent.db"
+        self.make_opencode_db(db)
+        con = sqlite3.connect(db)
+        raw = con.execute(
+            "SELECT data FROM message WHERE id = 'msg_1'").fetchone()[0]
+        con.execute("UPDATE message SET data = ? WHERE id = 'msg_1'",
+                    (raw.replace('"agent": "build"', '"agent": 1e999'),))
+        con.commit()
+        con.close()
+
+        self.flush("opencode", opencode_db=db)
+        self.assertEqual(self.entries(), [])
+
+    def test_cursor_oversized_integer_is_not_serialized(self):
+        db = self.tmp / "cursor-oversized-integer.db"
+        data = {
+            "contextTokensUsed": 10 ** 309,
+            "workspaceIdentifier": {
+                "id": "workspace-oversized",
+                "uri": {"fsPath": str(self.worktree)},
+            },
+        }
+        self.make_cursor_db(db, {"composer-1": data})
+
+        self.assertEqual(list(mds_metrics.read_cursor(
+            db, self.worktree)), [])
+
+    def test_vscode_oversized_integer_is_not_emitted(self):
+        sessions = self.tmp / "vscode-oversized-sessions"
+        events = self.tmp / "vscode-oversized-events"
+        model_call = self.vscode_model_call(
+            event_id="event-oversized", service_id="service-oversized",
+            sdk="sdk-oversized", input_tokens=10 ** 309)
+        self.make_vscode_db(
+            sessions / "one" / "session.db",
+            [{"turn_id": "turn-oversized", "modelCall": model_call}],
+            cwd=self.worktree, sdk=model_call["sdkSessionId"])
+        self.make_vscode_events(events, "log", [
+            self.vscode_accounting_record(
+                model_call, "2026-12-29T10:00:00Z"),
+        ])
+
+        self.assertEqual(self.flush(
+            "vscode", vscode_sessions=sessions,
+            copilot_session_state=events), 0)
+        self.assertEqual(self.entries(), [])
+
+    def test_cursor_non_finite_exponent_is_not_serialized(self):
+        db = self.tmp / "cursor-infinite-json.db"
+        data = {
+            "contextTokensUsed": 100,
+            "workspaceIdentifier": {
+                "id": "workspace-infinite",
+                "uri": {"fsPath": str(self.worktree)},
+            },
+        }
+        self.make_cursor_db(db, {"composer-1": data})
+        con = sqlite3.connect(db)
+        con.execute("""
+            UPDATE cursorDiskKV SET value = ?
+            WHERE key = 'composerData:composer-1'
+        """, ('{"contextTokensUsed":1e999,'
+              '"workspaceIdentifier":{"id":"workspace-infinite",'
+              '"uri":{"fsPath":"%s"}}}' % self.worktree,))
+        con.commit()
+        con.close()
+
+        self.assertEqual(list(mds_metrics.read_cursor(
+            db, self.worktree)), [])
+
+    def test_opencode_v1_timestamp_shapes_are_preserved(self):
+        cases = (
+            (1797000000000,
+             mds_metrics.epoch_to_iso(1797000000000)),
+            ("1797000000000",
+             mds_metrics.epoch_to_iso(1797000000000)),
+            ("2026-12-17T10:00:00Z",
+             "2026-12-17T10:00:00Z"),
+            ({"completed": "1797000000000"},
+             mds_metrics.epoch_to_iso(1797000000000)),
+        )
+        for index, (time_value, expected) in enumerate(cases):
+            with self.subTest(time=time_value):
+                db = self.tmp / f"opencode-time-{index}.db"
+                con = sqlite3.connect(db)
+                con.executescript("""
+                    CREATE TABLE session (id TEXT PRIMARY KEY,
+                                          directory TEXT, path TEXT);
+                    CREATE TABLE message (id TEXT PRIMARY KEY,
+                                          session_id TEXT, data TEXT,
+                                          time_created INTEGER);
+                """)
+                data = {
+                    "role": "assistant",
+                    "tokens": {"input": 10, "output": 2},
+                    "modelID": "model", "providerID": "provider",
+                    "time": time_value,
+                }
+                con.execute("INSERT INTO session VALUES (?, ?, NULL)",
+                            ("ses_1", str(self.worktree)))
+                con.execute("INSERT INTO message VALUES (?, ?, ?, 1)",
+                            ("msg_1", "ses_1", json.dumps(data)))
+                con.commit()
+                con.close()
+                state = self.state_dir / f"state-{index}.json"
+                self.assertEqual(mds_metrics.main([
+                    "flush", "--source", "opencode", "--task",
+                    str(self.task_dir), "--worktree", str(self.worktree),
+                    "--state-file", str(state), "--opencode-db", str(db),
+                ]), 0)
+                entries = [json.loads(line) for line in
+                           (self.task_dir / "metrics.jsonl").read_text()
+                           .splitlines() if line.strip()]
+                self.assertEqual(entries[-1]["ts"], expected)
+                (self.task_dir / "metrics.jsonl").unlink()
+
+    def test_sqlite_reader_escapes_query_and_fragment_paths(self):
+        for character in ("?", "#"):
+            with self.subTest(character=character):
+                db = self.tmp / f"odd{character}reader.db"
+                self.make_opencode_db(db, session_id=f"ses_{character}")
+                rows = list(mds_metrics.read_opencode(
+                    db, self.worktree))
+                self.assertEqual([entry["message"] for _, _, entry in rows],
+                                 ["msg_1"])
+                self.assertFalse((self.tmp / "odd.db").exists())
+
+    def test_corrupt_sqlite_stores_fail_closed(self):
+        corrupt = self.tmp / "corrupt-store.db"
+        corrupt.write_bytes(b"this is not a SQLite database\n")
+
+        with self.assertRaises(mds_metrics.MetricsSourceError):
+            list(mds_metrics.read_opencode(
+                corrupt, self.worktree))
+        with self.assertRaises(mds_metrics.MetricsSourceError):
+            list(mds_metrics.read_copilot(
+                corrupt, self.worktree))
+
+        sessions = self.tmp / "vscode-sessions"
+        group = sessions / "group"
+        group.mkdir(parents=True)
+        (group / "session.db").write_bytes(corrupt.read_bytes())
+        with self.assertRaises(mds_metrics.MetricsSourceError):
+            list(mds_metrics.read_vscode(
+                sessions, self.tmp / "vscode-state", self.worktree))
+
+    def test_omp_same_inode_rewrite_is_reconciled(self):
+        sessions = self.tmp / "omp-rewrite"
+        path = sessions / "proj" / "rewrite.jsonl"
+        self.make_omp_session(path, session_id="rewrite")
+        self.assertEqual(self.flush("omp", omp_sessions=sessions), 0)
+        self.assertEqual(self.entries()[0]["tokens"]["input"], 100)
+        inode_before = path.stat().st_ino
+
+        original_lines = path.read_bytes().splitlines(keepends=True)
+        revised = json.dumps({
+            "type": "message", "id": "e1", "timestamp":
+            "2026-12-17T10:00:06.000Z",
+            "message": {
+                "role": "assistant", "model": "omp-model",
+                "provider": "omp-provider",
+                "usage": {"input": 200, "output": 30},
+            },
+        }).encode() + b"\n"
+        appended = json.dumps({
+            "type": "message", "id": "e2-after-rewrite", "timestamp":
+            "2026-12-17T10:00:07.000Z",
+            "message": {
+                "role": "assistant", "model": "omp-model",
+                "provider": "omp-provider",
+                "usage": {"input": 300, "output": 40},
+            },
+        }).encode() + b"\n"
+        path.write_bytes(b"".join(original_lines[:2]) + revised + appended)
+        self.assertEqual(path.stat().st_ino, inode_before)
+
+        self.assertEqual(self.flush("omp", omp_sessions=sessions), 0)
+        entries = self.entries()
+        self.assertEqual([entry["message"] for entry in entries],
+                         ["e1", "e2-after-rewrite"])
+        self.assertEqual(entries[0]["tokens"]["input"], 200)
+        self.assertEqual(entries[1]["tokens"]["input"], 300)
+
+    def test_claude_duplicate_message_id_uses_last_occurrence(self):
+        projects = self.tmp / "claude-last-wins"
+        slug = str(self.worktree).replace("/", "-")
+        project = projects / slug
+        project.mkdir(parents=True)
+        transcript = project / "session.jsonl"
+        first = {
+            "type": "assistant", "uuid": "u1",
+            "timestamp": "2026-12-17T09:00:05Z",
+            "message": {
+                "id": "msg_duplicate", "model": "claude-test",
+                "usage": {"input_tokens": 1, "output_tokens": 2},
+            },
+        }
+        replacement = {
+            "type": "assistant", "uuid": "u2",
+            "timestamp": "2026-12-17T09:00:06Z",
+            "message": {
+                "id": "msg_duplicate", "model": "claude-test",
+                "usage": {"input_tokens": 10, "output_tokens": 20},
+            },
+        }
+        transcript.write_text(
+            json.dumps(first) + "\n" + json.dumps(replacement) + "\n")
+
+        self.flush("claude-code", claude_projects=projects)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["tokens"]["input"], 10)
+        self.assertEqual(entries[0]["tokens"]["output"], 20)
+
+        with transcript.open("a") as handle:
+            handle.write(json.dumps({
+                "type": "assistant", "uuid": "u3",
+                "timestamp": "2026-12-17T09:00:07Z",
+                "message": {
+                    "id": "msg_duplicate", "model": "claude-test",
+                    "usage": {"input_tokens": 100, "output_tokens": 200},
+                },
+            }) + "\n")
+        self.flush("claude-code", claude_projects=projects)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["tokens"]["input"], 100)
+        self.assertEqual(entries[0]["tokens"]["output"], 200)
+
+    def test_metrics_read_error_is_fatal_for_flush_and_render(self):
+        from unittest import mock
+
+        metrics = self.task_dir / "metrics.jsonl"
+        metrics.write_text(json.dumps({
+            "v": 1, "ts": "2026-12-29T10:00:00Z", "source": "opencode",
+            "task": "task-x", "session": "ses", "message": "msg",
+            "agent": "main", "model": "model", "provider": "provider",
+            "tokens": {"input": 1, "output": 2},
+        }) + "\n")
+        original_read_bytes = Path.read_bytes
+
+        def deny_metrics_read(path, *args, **kwargs):
+            if path == metrics:
+                raise PermissionError(13, "simulated read failure", str(path))
+            return original_read_bytes(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_bytes", deny_metrics_read):
+            self.assertEqual(self.flush("opencode"), 1)
+            self.assertEqual(mds_metrics.main([
+                "render", "--task", str(self.task_dir), "--json"]), 1)
+            self.assertEqual(mds_metrics.main([
+                "summary", "--task", str(self.task_dir), "--json"]), 1)
+
+    def test_non_finite_copilot_tokens_are_rejected(self):
+        db = self.tmp / "copilot-nonfinite.db"
+        self.make_copilot_db(db, [{"event_id": "event-inf"}])
+        con = sqlite3.connect(db)
+        con.execute("""
+            UPDATE assistant_usage_events
+            SET input_tokens = CAST('9e999' AS REAL)
+            WHERE event_id = 'event-inf'
+        """)
+        con.commit()
+        con.close()
+
+        self.assertEqual(self.flush("copilot-cli", copilot_db=db), 1)
+        self.assertFalse((self.task_dir / "metrics.jsonl").exists())
+
+    def test_sqlite_database_replacement_is_not_suppressed(self):
+        db = self.tmp / "opencode-replaced.db"
+        self.make_opencode_db(db, message_id="msg_old")
+        self.flush("opencode", opencode_db=db)
+        db.unlink()
+        self.make_opencode_db(db, message_id="msg_new")
+        self.flush("opencode", opencode_db=db)
+        self.assertEqual([entry["message"] for entry in self.entries()],
+                         ["msg_old", "msg_new"])
+
+        copilot_db = self.tmp / "copilot-replaced.db"
+        self.make_copilot_db(copilot_db, [{"event_id": "event_old"}])
+        self.flush("copilot-cli", copilot_db=copilot_db)
+        copilot_db.unlink()
+        self.make_copilot_db(copilot_db, [{"event_id": "event_new"}])
+        self.flush("copilot-cli", copilot_db=copilot_db)
+        messages = {entry["message"] for entry in self.entries()}
+        self.assertIn("event_old", messages)
+        self.assertIn("event_new", messages)
+
+    def test_malformed_composer_data_vetoes_valid_store(self):
+        valid = self.tmp / "cursor-valid.db"
+        malformed = self.tmp / "cursor-malformed.db"
+
+        def data():
+            return {
+                "contextTokensUsed": 100,
+                "workspaceIdentifier": {
+                    "id": "workspace-malformed",
+                    "uri": {"fsPath": str(self.worktree)},
+                },
+            }
+
+        self.make_cursor_db(valid, {"composer-shared": data()})
+        self.make_cursor_db(malformed, {"composer-shared": data()})
+        con = sqlite3.connect(malformed)
+        con.execute("""
+            UPDATE cursorDiskKV SET value = ?
+            WHERE key = 'composerData:composer-shared'
+        """, ("{not-json",))
+        con.commit()
+        con.close()
+
+        self.assertEqual(len(list(mds_metrics.read_cursor(
+            valid, self.worktree))), 1)
+        self.assertEqual(list(mds_metrics.read_cursor_databases(
+            [valid, malformed], self.worktree)), [])
+
+    def test_cursor_stale_state_after_failed_save_does_not_suppress_recurrence(
+            self):
+        from unittest import mock
+
+        db = self.tmp / "cursor-stale-state.db"
+
+        def data(value, timestamp):
+            return {
+                "contextTokensUsed": value,
+                "contextTokenLimit": 8192,
+                "lastUpdatedAt": timestamp,
+                "conversationCheckpointLastUpdatedAt": timestamp + 1,
+                "latestChatGenerationUUID": f"generation-{timestamp}",
+                "workspaceIdentifier": {
+                    "id": "workspace-stale",
+                    "uri": {"fsPath": str(self.worktree)},
+                },
+            }
+
+        self.make_cursor_db(db, {"composer-1": data(100, 1798018469000)})
+        self.flush("cursor", cursor_db=db)
+
+        self.make_cursor_db(db, {"composer-1": data(200, 1798018470000)})
+        with mock.patch.object(
+                mds_metrics, "save_state",
+                side_effect=RuntimeError("simulated save failure")):
+            with self.assertRaisesRegex(RuntimeError,
+                                        "simulated save failure"):
+                self.flush("cursor", cursor_db=db)
+
+        self.make_cursor_db(db, {"composer-1": data(100, 1798018471000)})
+        self.flush("cursor", cursor_db=db)
+        self.assertEqual([entry["tokens"]["input"] for entry in self.entries()],
+                         [100, 200, 100])
 
 
 if __name__ == "__main__":

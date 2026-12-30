@@ -21,6 +21,7 @@ sdlc/mds-harness/tasks/p8-metrics-cost-tracking/spec.md
 import argparse
 import hashlib
 import json
+import math
 import os
 import posixpath
 import sqlite3
@@ -33,6 +34,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+
+
+class MetricsSourceError(Exception):
+    """Raised when a native store cannot be read safely."""
+
+
+class MetricsValueError(ValueError):
+    """Raised when a native value cannot be represented in schema v1."""
+
 
 # --- schema -----------------------------------------------------------------
 
@@ -59,7 +69,7 @@ def _identity_text(value):
         return str(value)
     try:
         return json.dumps(value, sort_keys=True, default=str,
-                          separators=(",", ":"))
+                          separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError):
         return str(value)
 
@@ -109,22 +119,32 @@ def _normalize_metrics_entry(entry):
     return normalized
 
 
-def _token_number(value, default=0):
+def _finite_number(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return default
-    return value
+        return False
+    if isinstance(value, int):
+        try:
+            return math.isfinite(float(value))
+        except OverflowError:
+            return False
+    return math.isfinite(value)
+
+
+def _token_number(value, default=0):
+    return value if _finite_number(value) else default
 
 
 def _time_number(value):
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return value
+        return value if _finite_number(value) else None
     if isinstance(value, str):
         try:
-            return float(value)
+            result = float(value)
         except (ValueError, OverflowError):
             return None
+        return result if math.isfinite(result) else None
     return None
 
 
@@ -139,13 +159,17 @@ def _watermark(value):
     return value
 
 
+def _readonly_sqlite_uri(path):
+    """Return a properly escaped read-only SQLite URI for ``path``."""
+    return Path(path).expanduser().resolve().as_uri() + "?mode=ro"
+
+
 def _valid_token_values(mapping, fields):
     if not isinstance(mapping, dict):
         return False
     return all(
         field not in mapping or mapping[field] is None or
-        (not isinstance(mapping[field], bool) and
-         isinstance(mapping[field], (int, float)))
+        _finite_number(mapping[field])
         for field in fields
     )
 
@@ -153,6 +177,17 @@ def _valid_token_values(mapping, fields):
 def make_entry(source, task, session, message, agent, model, provider,
                tokens, ts, reasoning=None, duration_ms=None, ttft_ms=None,
                status=None):
+    normalized_tokens = {k: tokens.get(k, 0) for k in TOKEN_FIELDS}
+    if any(not _finite_number(normalized_tokens[field])
+           for field in TOKEN_FIELDS):
+        raise MetricsValueError(
+            f"{source} token values must be finite numbers")
+    for name, value in (("reasoning_tokens", reasoning),
+                        ("duration_ms", duration_ms),
+                        ("ttft_ms", ttft_ms)):
+        if value is not None and not _finite_number(value):
+            raise MetricsValueError(
+                f"{source} {name} must be a finite number")
     entry = {
         "v": SCHEMA_VERSION,
         "ts": ts,
@@ -163,7 +198,7 @@ def make_entry(source, task, session, message, agent, model, provider,
         "agent": agent,
         "model": model,
         "provider": provider,
-        "tokens": {k: tokens.get(k, 0) for k in TOKEN_FIELDS},
+        "tokens": normalized_tokens,
     }
     if reasoning is not None:
         entry["reasoning_tokens"] = reasoning
@@ -279,7 +314,8 @@ def _atomic_write_json(path, payload):
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=1, sort_keys=True, default=str)
+            json.dump(payload, fh, indent=1, sort_keys=True, default=str,
+                      allow_nan=False)
             fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
@@ -295,7 +331,7 @@ def load_state(path):
     path = _canonical_state_path(path)
     if path and path.is_file():
         try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload = _load_json_strict(path.read_text(encoding="utf-8"))
         except (ValueError, UnicodeDecodeError, OSError):
             return {}
         # Callers expect a mapping. Invalid top-level shapes are treated as
@@ -351,19 +387,39 @@ def _flush_state_lock(state_path):
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"non-finite JSON constant is not allowed: {value}")
+
+
+def _parse_json_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number is not allowed: {value}")
+    return result
+
+
+def _load_json_strict(text):
+    return json.loads(
+        text,
+        parse_constant=_reject_json_constant,
+        parse_float=_parse_json_float,
+    )
+
+
 def _iter_jsonl_bytes(data):
     """Yield ``(raw_line, object)`` for valid UTF-8 JSON object lines.
 
     Native logs can contain a crash-truncated UTF-8 sequence or valid JSON
     with the wrong top-level shape. Both are ignored without replacement
     decoding, which could otherwise turn a damaged payload into a real row.
+    ``NaN`` and infinities are not valid JSON and are rejected as well.
     """
     for raw in data.split(b"\n"):
         raw = raw.strip()
         if not raw:
             continue
         try:
-            record = json.loads(raw.decode("utf-8"))
+            record = _load_json_strict(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             continue
         if isinstance(record, dict):
@@ -373,15 +429,16 @@ def _iter_jsonl_bytes(data):
 def _iter_jsonl_file(path, strict=False):
     """Read JSONL, optionally failing closed when the file cannot be read.
 
-    Malformed JSON fragments are always skipped.  Recovery callers use
-    ``strict=True`` so an I/O error is not mistaken for an empty metrics file.
+    Malformed JSON fragments are always skipped.  Callers that use the result
+    for deduplication or reporting use ``strict=True`` so an I/O error is not
+    mistaken for an empty metrics file.
     """
     try:
         data = Path(path).read_bytes()
     except OSError as exc:
         if strict:
             raise StateFileError(
-                f"cannot read JSONL file for VS Code recovery: {path}: {exc}"
+                f"cannot read JSONL file: {path}: {exc}"
             ) from exc
         return
     yield from _iter_jsonl_bytes(data)
@@ -455,7 +512,7 @@ def _entry_fingerprint(entry):
     payload = {key: value for key, value in entry.items()
                if key not in {"message", "task", "ts"}}
     encoded = json.dumps(_identity_key(payload), sort_keys=True,
-                         default=str).encode()
+                         default=str, allow_nan=False).encode()
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -472,14 +529,16 @@ def load_existing_message_ids(task_dir):
     legacy = {}
     entries = []
     metrics = task_dir / "metrics.jsonl"
-    for _, entry in _iter_jsonl_file(metrics):
-        entries.append(entry)
-        if _entry_has_id(entry):
-            ids.add(_entry_identity(entry))
-        else:
-            fingerprint = _entry_fingerprint(entry)
-            legacy[fingerprint] = legacy.get(fingerprint, 0) + 1
-    return {"ids": ids, "legacy": legacy, "entries": entries}
+    if metrics.is_file():
+        for _, entry in _iter_jsonl_file(metrics, strict=True):
+            entries.append(entry)
+            if _entry_has_id(entry):
+                ids.add(_entry_identity(entry))
+            else:
+                fingerprint = _entry_fingerprint(entry)
+                legacy[fingerprint] = legacy.get(fingerprint, 0) + 1
+    return {"ids": ids, "legacy": legacy, "entries": entries,
+            "metrics_path": metrics}
 
 
 def entry_is_duplicate(entry, seen):
@@ -502,6 +561,89 @@ def entry_is_duplicate(entry, seen):
             return True
     seen["ids"].add(key)
     return False
+
+
+def _replace_existing_metric_entry(entry, seen):
+    """Last-wins reconciliation for a changed existing normalized row.
+
+    Native Claude transcripts can replay a message ID with corrected usage.
+    The task metrics file is the committed history, so the matching row is
+    replaced atomically rather than appending a second count or retaining the
+    first, stale value. Malformed and partial lines are preserved unchanged.
+    """
+    if not isinstance(entry, dict):
+        return False
+    path = Path(seen.get("metrics_path") or "")
+    if not path.is_file():
+        return False
+    identity = _entry_identity(entry)
+    if identity is None:
+        return False
+    existing = [item for item in seen.get("entries", [])
+                if isinstance(item, dict) and _entry_identity(item) == identity]
+    if not existing:
+        return False
+    if all(_entry_fingerprint(item) == _entry_fingerprint(entry)
+           for item in existing):
+        return False
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise StateFileError(
+            f"cannot read metrics for reconciliation: {path}: {exc}") from exc
+    lines = raw.splitlines(keepends=True)
+    matches = []
+    for index, line in enumerate(lines):
+        try:
+            parsed = _load_json_strict(line.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            continue
+        if isinstance(parsed, dict) and _entry_identity(parsed) == identity:
+            matches.append(index)
+    if not matches:
+        return False
+    replacement = json.dumps(_normalize_metrics_entry(entry),
+                             separators=(",", ":"), default=str,
+                             allow_nan=False).encode("utf-8") + b"\n"
+    last_match = matches[-1]
+    output = []
+    for index, line in enumerate(lines):
+        if index in matches:
+            if index == last_match:
+                output.append(replacement)
+            continue
+        output.append(line)
+    fd, temporary = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(b"".join(output))
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.chmod(temporary, path.stat().st_mode & 0o777)
+        except OSError:
+            pass
+        os.replace(temporary, path)
+    except OSError as exc:
+        raise StateFileError(
+            f"cannot reconcile metrics file {path}: {exc}") from exc
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    retained = [item for item in seen.get("entries", [])
+                if not (isinstance(item, dict) and
+                        _entry_identity(item) == identity)]
+    position = len(retained)
+    for index, item in enumerate(seen.get("entries", [])):
+        if isinstance(item, dict) and _entry_identity(item) == identity:
+            position = index
+            break
+    retained.insert(position, _normalize_metrics_entry(entry))
+    seen["entries"] = retained
+    return True
 
 
 def under_or_equal(path, root):
@@ -551,18 +693,23 @@ def default_opencode_db():
 
 
 def read_opencode(db_path, worktree, wm_v1=0, wm_v2=0):
-    """Yield (generation, rowid, entry) for assistant messages of sessions
-    whose directory matches `worktree`. Handles both the V1 `message` table
-    and the V2 `session_message` table; a missing table is skipped.
-    Read-only connection; skips malformed rows."""
-    wm_v1 = _watermark(wm_v1)
-    wm_v2 = _watermark(wm_v2)
+    """Yield every assistant message whose session directory matches
+    ``worktree``.
+
+    The historical watermark arguments are accepted for call compatibility but
+    deliberately do not filter rows. OpenCode can update a message in place,
+    and SQLite can replace a database and reuse rowids; a monotonic rowid-only
+    scan would miss both. Full reconciliation is idempotent through the
+    persisted message identities. A missing table is skipped; a corrupt or
+    unreadable SQLite store raises ``MetricsSourceError``.
+    """
+    _watermark(wm_v1)
+    _watermark(wm_v2)
     db_path = Path(db_path)
     if not db_path.is_file():
         return
-    uri = f"file:{db_path}?mode=ro"
-    con = sqlite3.connect(uri, uri=True)
-    con.row_factory = sqlite3.Row
+    uri = _readonly_sqlite_uri(db_path)
+    con = None
 
     def parse(data):
         if not isinstance(data, dict):
@@ -596,33 +743,50 @@ def read_opencode(db_path, worktree, wm_v1=0, wm_v2=0):
             model=model_id,
             provider=provider,
             tokens={
-                "input": tokens.get("input", 0),
-                "output": tokens.get("output", 0),
-                "cache_read": cache.get("read", 0),
-                "cache_write": cache.get("write", 0),
+                "input": tokens.get("input")
+                if _finite_number(tokens.get("input")) else 0,
+                "output": tokens.get("output")
+                if _finite_number(tokens.get("output")) else 0,
+                "cache_read": cache.get("read")
+                if _finite_number(cache.get("read")) else 0,
+                "cache_write": cache.get("write")
+                if _finite_number(cache.get("write")) else 0,
             },
             ts=ts,
-            reasoning=tokens.get("reasoning") or None,
+            reasoning=tokens.get("reasoning")
+            if _finite_number(tokens.get("reasoning")) else None,
             ttft_ms=ttft,
             duration_ms=duration,
             status=data.get("finish") or None,
         )
 
+    def query_rows(query):
+        try:
+            return list(con.execute(query))
+        except sqlite3.OperationalError as exc:
+            if str(exc).startswith("no such table:"):
+                return []
+            raise MetricsSourceError(str(exc)) from exc
+        except sqlite3.DatabaseError as exc:
+            raise MetricsSourceError(str(exc)) from exc
+
     try:
-        # V1 generation: message + session
-        query = """
+        con = sqlite3.connect(uri, uri=True)
+        con.row_factory = sqlite3.Row
+
+        # V1 generation: message + session.
+        rows = query_rows("""
             SELECT m.rowid AS rid, m.id AS mid, m.session_id AS sid,
                    m.data AS data, s.directory AS dir
             FROM message m
             LEFT JOIN session s ON s.id = m.session_id
-            WHERE m.rowid > ?
             ORDER BY m.rowid
-        """
-        for row in con.execute(query, (wm_v1,)):
+        """)
+        for row in rows:
             if not row["dir"] or not under_or_equal(row["dir"], worktree):
                 continue
             try:
-                data = json.loads(row["data"])
+                data = _load_json_strict(row["data"])
             except (ValueError, UnicodeDecodeError, TypeError):
                 continue
             if not isinstance(data, dict) or data.get("role") != "assistant":
@@ -632,27 +796,27 @@ def read_opencode(db_path, worktree, wm_v1=0, wm_v2=0):
                 continue
             t = data.get("time")
             if isinstance(t, dict):
-                t = t.get("completed") or t.get("created")
-            ts = epoch_to_iso(t) if isinstance(t, (int, float)) else iso_now()
+                completed = t.get("completed")
+                created = t.get("created")
+            else:
+                completed = created = t
+            timestamp = completed if completed is not None else created
+            ts = normalize_timestamp(timestamp)
             yield "v1", row["rid"], base_entry("v1", row, data, parsed, ts)
-    except sqlite3.OperationalError:
-        pass  # V1 tables absent in this database
 
-    try:
-        # V2 generation: session_message + session_v2
-        query = """
+        # V2 generation: session_message + session_v2.
+        rows = query_rows("""
             SELECT sm.rowid AS rid, sm.id AS mid, sm.session_id AS sid,
                    sm.type AS type, sm.data AS data, sv.directory AS dir
             FROM session_message sm
             LEFT JOIN session_v2 sv ON sv.id = sm.session_id
-            WHERE sm.rowid > ?
             ORDER BY sm.rowid
-        """
-        for row in con.execute(query, (wm_v2,)):
+        """)
+        for row in rows:
             if not row["dir"] or not under_or_equal(row["dir"], worktree):
                 continue
             try:
-                data = json.loads(row["data"])
+                data = _load_json_strict(row["data"])
             except (ValueError, UnicodeDecodeError, TypeError):
                 continue
             if not isinstance(data, dict):
@@ -679,10 +843,13 @@ def read_opencode(db_path, worktree, wm_v1=0, wm_v2=0):
                 duration = completed - created
             yield "v2", row["rid"], \
                 base_entry("v2", row, data, parsed, ts, ttft, duration)
-    except sqlite3.OperationalError:
-        pass  # V2 tables absent in this database
-
-    con.close()
+    except MetricsSourceError:
+        raise
+    except sqlite3.DatabaseError as exc:
+        raise MetricsSourceError(f"cannot read OpenCode store {db_path}: {exc}") from exc
+    finally:
+        if con is not None:
+            con.close()
 
 
 # --- omp reader ---------------------------------------------------------------
@@ -734,19 +901,29 @@ def read_omp(sessions_dir, worktree, file_states):
             continue
         try:
             with path.open("rb") as fh:
-                fh.seek(offset)
-                chunk = fh.read()
-                new_offset = offset + len(chunk)
+                data = fh.read()
         except OSError:
             continue
+        prefix = data[:offset]
+        expected_hash = (prev or {}).get("consumed_hash")
+        if prev and expected_hash != \
+                hashlib.sha256(prefix).hexdigest():
+            # The file has the same inode but its consumed prefix changed.
+            # Re-read it instead of trusting an offset into different bytes.
+            offset = 0
+            prefix = b""
+        chunk = data[offset:]
         # only complete lines (a trailing partial line is re-read next flush)
         last_nl = chunk.rfind(b"\n")
         if last_nl < 0:
             continue
         complete = chunk[:last_nl + 1]
         consumed = last_nl + 1
-        file_states[key] = {"inode": stat.st_ino, "size": stat.st_size,
-                            "offset": offset + consumed}
+        file_states[key] = {
+            "inode": stat.st_ino, "size": len(data),
+            "offset": offset + consumed,
+            "consumed_hash": hashlib.sha256(data[:offset + consumed]).hexdigest(),
+        }
         for raw, record in _iter_jsonl_bytes(complete):
             if record.get("type") != "message":
                 continue
@@ -817,16 +994,27 @@ def read_claude(projects_dir, worktree, file_states):
             prev, offset = _file_position(file_states.get(key), stat)
             try:
                 with path.open("rb") as fh:
-                    fh.seek(offset)
-                    chunk = fh.read()
+                    data = fh.read()
             except OSError:
                 continue
+            prefix = data[:offset]
+            expected_hash = (prev or {}).get("consumed_hash")
+            if prev and expected_hash != \
+                    hashlib.sha256(prefix).hexdigest():
+                offset = 0
+                prefix = b""
+            chunk = data[offset:]
             last_nl = chunk.rfind(b"\n")
             if last_nl < 0:
                 continue
             complete = chunk[:last_nl + 1]
-            file_states[key] = {"inode": stat.st_ino, "size": stat.st_size,
-                                "offset": offset + last_nl + 1}
+            consumed = last_nl + 1
+            file_states[key] = {
+                "inode": stat.st_ino, "size": len(data),
+                "offset": offset + consumed,
+                "consumed_hash": hashlib.sha256(
+                    data[:offset + consumed]).hexdigest(),
+            }
             for raw, record in _iter_jsonl_bytes(complete):
                 if record.get("type") != "assistant":
                     continue
@@ -877,29 +1065,30 @@ _COPILOT_OTHER_WORKTREE = object()
 
 
 def read_copilot(db_path, worktree, wm=0):
-    """Yield ``(rowid, entry)`` for copilot-cli usage events.
+    """Yield every copilot-cli usage event for the caller to reconcile.
 
     ``None`` marks a row whose session has no usable ``cwd``. The private
     ``_COPILOT_OTHER_WORKTREE`` sentinel marks a row resolved to another
-    worktree. This lets the caller distinguish a late-attribution blocker from
-    an ordinary row that can be skipped permanently.
+    worktree. The historical watermark argument is accepted for compatibility
+    but does not filter rows: a replaced database can reuse rowids, and full
+    reconciliation is idempotent through persisted event identities.
     """
-    wm = _watermark(wm)
+    _watermark(wm)
     db_path = Path(db_path)
     if not db_path.is_file():
         return
+    uri = _readonly_sqlite_uri(db_path)
     con = None
     try:
-        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        con = sqlite3.connect(uri, uri=True)
         con.row_factory = sqlite3.Row
         query = """
             SELECT e.rowid AS rid, e.*, s.cwd AS session_cwd
             FROM assistant_usage_events e
             LEFT JOIN sessions s ON s.id = e.session_id
-            WHERE e.rowid > ?
             ORDER BY e.rowid
         """
-        for row in con.execute(query, (wm,)):
+        for row in con.execute(query):
             data = dict(row)
             cwd = data.get("session_cwd")
             if not cwd:
@@ -937,8 +1126,13 @@ def read_copilot(db_path, worktree, wm=0):
                 status=data.get("finish_reason"),
             )
             yield data["rid"], entry
-    except sqlite3.OperationalError:
-        return
+    except sqlite3.OperationalError as exc:
+        if str(exc).startswith("no such table:"):
+            return
+        raise MetricsSourceError(str(exc)) from exc
+    except sqlite3.DatabaseError as exc:
+        raise MetricsSourceError(
+            f"cannot read copilot-cli store {db_path}: {exc}") from exc
     finally:
         if con is not None:
             con.close()
@@ -1053,16 +1247,27 @@ def read_grok(sessions_dir, worktree, file_states):
             continue
         try:
             with path.open("rb") as fh:
-                fh.seek(offset)
-                chunk = fh.read()
+                data = fh.read()
         except OSError:
             continue
+        prefix = data[:offset]
+        expected_hash = (prev or {}).get("consumed_hash")
+        if prev and expected_hash != \
+                hashlib.sha256(prefix).hexdigest():
+            offset = 0
+            prefix = b""
+        chunk = data[offset:]
         last_nl = chunk.rfind(b"\n")
         if last_nl < 0:
             continue
         complete = chunk[:last_nl + 1]
-        file_states[key] = {"inode": stat.st_ino, "size": stat.st_size,
-                            "offset": offset + last_nl + 1}
+        consumed = last_nl + 1
+        file_states[key] = {
+            "inode": stat.st_ino, "size": len(data),
+            "offset": offset + consumed,
+            "consumed_hash": hashlib.sha256(
+                data[:offset + consumed]).hexdigest(),
+        }
         session_id = path.parent.name
         for raw, record in _iter_jsonl_bytes(complete):
             for entry in _grok_usage_entries(record, session_id, raw):
@@ -1128,13 +1333,12 @@ def _cursor_json(value):
             return _CURSOR_INVALID_JSON
     if isinstance(value, str):
         try:
-            value = json.loads(value)
-        except json.JSONDecodeError:
-            return None
+            value = _load_json_strict(value)
         except (ValueError, TypeError):
-            # Oversized JSON integers raise plain ValueError in Python.
+            # Includes syntax errors, oversized integers, and non-finite
+            # exponent literals such as ``1e999``.
             return _CURSOR_INVALID_JSON
-    return value if isinstance(value, dict) else None
+    return value if isinstance(value, dict) else _CURSOR_INVALID_JSON
 
 
 def _cursor_valid_uri_shape(uri):
@@ -1432,7 +1636,8 @@ def _cursor_snapshot_digest(data):
         for key in ("contextTokensUsed", "contextTokenLimit",
                     "promptTokenBreakdown")
     }
-    encoded = json.dumps(identity, default=str, sort_keys=True).encode()
+    encoded = json.dumps(identity, default=str, sort_keys=True,
+                         allow_nan=False).encode()
     return hashlib.sha256(encoded).hexdigest()[:16]
 
 
@@ -1493,7 +1698,8 @@ def _cursor_observation_digest(data, fingerprint, header=None):
         "header_version": version,
         "snapshot": fingerprint,
     }
-    encoded = json.dumps(identity, default=str, sort_keys=True).encode()
+    encoded = json.dumps(identity, default=str, sort_keys=True,
+                         allow_nan=False).encode()
     return hashlib.sha256(encoded).hexdigest()[:16]
 
 
@@ -1642,6 +1848,7 @@ def _cursor_backfill_policy_state(cursor_state, entries, observations=(),
     }
     observation_stores = {}
     composer_stores = {}
+    recovered_last = {}
     for item in observations:
         observation = item.get("snapshot_observation")
         store = item.get("snapshot_store")
@@ -1673,6 +1880,7 @@ def _cursor_backfill_policy_state(cursor_state, entries, observations=(),
                 store = next(iter(composer_stores[item.get("session")]))
         composer_ledger = ledger.setdefault(composer, {})
         record = composer_ledger.get(observation)
+        recovered_from_metrics = record is None
         if record is None:
             composer_ledger[observation] = {
                 "message": item.get("message"),
@@ -1692,6 +1900,15 @@ def _cursor_backfill_policy_state(cursor_state, entries, observations=(),
         _cursor_record_store_observation(
             cursor_state, record_entry, message=item.get("message"),
             update_last=bool(store), existing_last=existing_last)
+        if recovered_from_metrics and store and snapshot is not None:
+            # A failed final state save can leave ``last`` older than the
+            # committed metrics. Reconcile that one-sided history instead of
+            # suppressing a later recurrence of an older snapshot.
+            recovered_last[(store, composer)] = snapshot
+
+    for (store, composer), snapshot in recovered_last.items():
+        _cursor_update_last_snapshot(
+            cursor_state, store, composer, snapshot)
 
 
 def _cursor_last_snapshot(cursor_state, store, composer):
@@ -1975,7 +2192,7 @@ def _cursor_load_store(db_path):
         return None
     con = None
     try:
-        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        con = sqlite3.connect(_readonly_sqlite_uri(db_path), uri=True)
         con.row_factory = sqlite3.Row
         try:
             records = {
@@ -2121,8 +2338,7 @@ def read_cursor_databases(db_paths, worktree):
 
         for (store_id, data, header), detail in zip(observations, details):
             context = data.get("contextTokensUsed")
-            if not isinstance(context, (int, float)) or \
-                    isinstance(context, bool) or context < 0:
+            if not _finite_number(context) or context < 0:
                 continue
             if not any(_cursor_path_matches(path, worktree)
                        for path in detail["paths"]):
@@ -2156,19 +2372,20 @@ def _vscode_json_value(value):
             return None
     if isinstance(value, str):
         try:
-            return json.loads(value)
+            return _load_json_strict(value)
         except json.JSONDecodeError:
             # Metadata also contains plain strings such as file URIs.
             return value
-        except ValueError:
-            # Python raises plain ValueError for oversized JSON integers.
+        except (ValueError, TypeError):
+            # Oversized integers and non-finite exponent literals are
+            # syntactically JSON numbers but invalid for this schema.
             return None
     return value
 
 
 def _vscode_canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
-                      default=str)
+                      default=str, allow_nan=False)
 
 
 def _vscode_hash(value):
@@ -2455,7 +2672,7 @@ def _vscode_read_database(path):
     """Read native rows, turn anchors, and schema-tolerant metadata."""
     con = None
     try:
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        con = sqlite3.connect(_readonly_sqlite_uri(path), uri=True)
         tables = {row[0] for row in con.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
         if "turn_usage" not in tables:
@@ -2515,8 +2732,14 @@ def _vscode_read_database(path):
                 _vscode_workspace_metadata_for_record(
                     record, metadata, db_sdks, has_turn_id=has_turn_id)
         return records
-    except (sqlite3.OperationalError, OSError):
-        return []
+    except sqlite3.OperationalError as exc:
+        if str(exc).startswith("no such table:"):
+            return []
+        raise MetricsSourceError(str(exc)) from exc
+    except sqlite3.DatabaseError as exc:
+        raise MetricsSourceError(str(exc)) from exc
+    except OSError as exc:
+        raise MetricsSourceError(str(exc)) from exc
     finally:
         if con is not None:
             con.close()
@@ -2730,9 +2953,7 @@ def _vscode_entry(native_group, triple, copies):
         return None
     required = ("inputTokens", "outputTokens", "cacheReadTokens",
                 "cacheWriteTokens")
-    if any(isinstance(usage.get(field), bool) or
-           not isinstance(usage.get(field), (int, float))
-           for field in required):
+    if any(not _finite_number(usage.get(field)) for field in required):
         return None
     model_call = native["modelCall"]
     duration = usage.get("duration")
@@ -2745,6 +2966,9 @@ def _vscode_entry(native_group, triple, copies):
         ttft = model_call.get("timeToFirstTokenMs")
     if ttft is None:
         ttft = model_call.get("outputTtftMs")
+    if any(value is not None and not _finite_number(value)
+           for value in (usage.get("reasoningTokens"), duration, ttft)):
+        return None
 
     # Only absent/empty optional strings may use a fallback. Falsy booleans,
     # numbers, lists, and objects remain in the entry so schema validation
@@ -2842,7 +3066,7 @@ def _append_jsonl(path, entries):
                 fh.write(b"\n")
         for entry in entries:
             payload = json.dumps(entry, separators=(",", ":"),
-                                 default=str).encode("utf-8")
+                                 default=str, allow_nan=False).encode("utf-8")
             fh.write(payload + b"\n")
 
 
@@ -2897,7 +3121,8 @@ def _vscode_register_task(state_path, task_dir):
     _reject_hardlinked_state(registry_path)
     tasks = []
     try:
-        payload = json.loads(registry_path.read_text(encoding="utf-8"))
+        payload = _load_json_strict(
+            registry_path.read_text(encoding="utf-8"))
         if isinstance(payload, dict) and isinstance(payload.get("tasks"), list):
             tasks = [str(task) for task in payload["tasks"]
                      if isinstance(task, str)]
@@ -2918,7 +3143,8 @@ def _vscode_registered_metrics_files(state_path):
     registry_path = _vscode_task_registry_path(state_path)
     _reject_hardlinked_state(registry_path)
     try:
-        payload = json.loads(registry_path.read_text(encoding="utf-8"))
+        payload = _load_json_strict(
+            registry_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
     if not isinstance(payload, dict) or \
@@ -3138,7 +3364,7 @@ def cmd_flush(args):
                     args, task_dir, worktree, workspace, state_path)
         return _cmd_flush_locked(
             args, task_dir, worktree, workspace, state_path)
-    except StateFileError as exc:
+    except (StateFileError, MetricsSourceError, MetricsValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -3163,6 +3389,7 @@ def _cmd_flush_locked(args, task_dir, worktree, workspace, state_path):
     task_id = task_dir.name
     seen = load_existing_message_ids(task_dir)
     entries = []
+    updated = 0
     vscode_commit = []
 
     if source == "opencode":
@@ -3178,15 +3405,21 @@ def _cmd_flush_locked(args, task_dir, worktree, workspace, state_path):
         wm_v1 = _watermark(st.get("wm_v1", 0))
         wm_v2 = _watermark(st.get("wm_v2", 0))
         new_v1, new_v2 = wm_v1, wm_v2
+        latest = {}
         for gen, rid, entry in read_opencode(db, worktree, wm_v1, wm_v2):
             if gen == "v1":
                 new_v1 = max(new_v1, rid)
             else:
                 new_v2 = max(new_v2, rid)
-            if entry_is_duplicate(entry, seen):
-                continue
             entry["task"] = task_id
-            entries.append(entry)
+            key = _entry_identity(entry)
+            latest[key] = entry
+        for entry in latest.values():
+            if not entry_is_duplicate(entry, seen):
+                entries.append(entry)
+            elif not args.dry_run and \
+                    _replace_existing_metric_entry(entry, seen):
+                updated += 1
         if not args.dry_run:
             worktrees[str(worktree)] = {
                 "wm_v1": new_v1, "wm_v2": new_v2}
@@ -3299,31 +3532,46 @@ def _cmd_flush_locked(args, task_dir, worktree, workspace, state_path):
         if source == "omp":
             sessions = Path(args.omp_sessions) if args.omp_sessions \
                 else default_omp_sessions()
+            latest = {}
             for path, entry in read_omp(sessions, worktree, sub):
                 if not entry["session"]:
                     entry["session"] = path.stem.split("_", 1)[-1]
-                if entry_is_duplicate(entry, seen):
-                    continue
                 entry["task"] = task_id
-                entries.append(entry)
+                latest[_entry_identity(entry)] = entry
+            for entry in latest.values():
+                if not entry_is_duplicate(entry, seen):
+                    entries.append(entry)
+                elif not args.dry_run and \
+                        _replace_existing_metric_entry(entry, seen):
+                    updated += 1
         elif source == "claude-code":
             projects = Path(args.claude_projects) if args.claude_projects \
                 else default_claude_projects()
+            latest = {}
             for path, entry in read_claude(projects, worktree, sub):
                 entry["session"] = path.stem
-                if entry_is_duplicate(entry, seen):
-                    continue
                 entry["task"] = task_id
-                entries.append(entry)
+                latest[_entry_identity(entry)] = entry
+            for entry in latest.values():
+                if not entry_is_duplicate(entry, seen):
+                    entries.append(entry)
+                elif not args.dry_run and \
+                        _replace_existing_metric_entry(entry, seen):
+                    updated += 1
         else:  # grok
             sessions = Path(args.grok_sessions) if args.grok_sessions \
                 else default_grok_sessions()
+            latest = {}
             for path, entry in read_grok(sessions, worktree, sub):
                 entry["session"] = path.parent.name
-                if entry_is_duplicate(entry, seen):
-                    continue
                 entry["task"] = task_id
-                entries.append(entry)
+                latest[_entry_identity(entry)] = entry
+            for entry in latest.values():
+                if not entry_is_duplicate(entry, seen):
+                    entries.append(entry)
+                elif not args.dry_run and \
+                        _replace_existing_metric_entry(entry, seen):
+                    updated += 1
     else:
         print(f"error: unsupported metrics source: {source}", file=sys.stderr)
         return 1
@@ -3345,14 +3593,20 @@ def _cmd_flush_locked(args, task_dir, worktree, workspace, state_path):
         for record in vscode_commit:
             _vscode_mark_committed(record)
     if args.json:
-        print(json.dumps({"appended": 0 if args.dry_run else len(entries),
-                          "dry_run": bool(args.dry_run),
-                          "task": str(task_dir), "metrics": str(metrics)}))
+        print(json.dumps({
+            "appended": 0 if args.dry_run else len(entries),
+            "updated": 0 if args.dry_run else updated,
+            "dry_run": bool(args.dry_run),
+            "task": str(task_dir), "metrics": str(metrics),
+        }, allow_nan=False))
     else:
         verb = "would append" if args.dry_run else "appended"
         print(f"{verb} {len(entries)} entr"
               f"{'y' if len(entries) == 1 else 'ies'} -> {metrics}")
-        if not entries:
+        if updated:
+            print(f"updated {updated} reconciled entr"
+                  f"{'y' if updated == 1 else 'ies'}")
+        if not entries and not updated:
             print("no new usage data for this worktree "
                   "(or everything was already captured)")
     if not args.dry_run:
@@ -3557,7 +3811,7 @@ def _read_metrics(task_dir):
     if not metrics.is_file():
         return None
     entries = []
-    for _, raw_entry in _iter_jsonl_file(metrics):
+    for _, raw_entry in _iter_jsonl_file(metrics, strict=True):
         entry = _normalize_metrics_entry(raw_entry)
         if entry is not None:
             entries.append(entry)
@@ -3566,13 +3820,17 @@ def _read_metrics(task_dir):
 
 def cmd_render(args):
     task_dir = Path(args.task).resolve()
-    entries = _read_metrics(task_dir)
+    try:
+        entries = _read_metrics(task_dir)
+    except StateFileError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     if entries is None:
         print(f"error: no metrics.jsonl in {task_dir}", file=sys.stderr)
         return 1
     stats = _render_stats(entries)
     if args.json:
-        print(json.dumps(stats, indent=1))
+        print(json.dumps(stats, indent=1, allow_nan=False))
     else:
         out = task_dir / "metrics.md"
         out.write_text(render_metrics_md(task_dir.name, stats))
@@ -3584,7 +3842,11 @@ def cmd_render(args):
 def cmd_summary(args):
     """Print a compact, close-note-friendly summary without writing files."""
     task_dir = Path(args.task).resolve()
-    entries = _read_metrics(task_dir)
+    try:
+        entries = _read_metrics(task_dir)
+    except StateFileError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     if entries is None:
         if args.json:
             print(json.dumps({"task": task_dir.name, "captured": False,
@@ -3612,7 +3874,8 @@ def cmd_summary(args):
             f"context {_fmt_int(estimate_stats['peak_input'])})")
     if args.json:
         print(json.dumps({"task": task_dir.name, "captured": True,
-                          "summary": summary, "stats": stats}, indent=1))
+                          "summary": summary, "stats": stats},
+                         indent=1, allow_nan=False))
     else:
         print(summary)
     return 0
@@ -3684,7 +3947,13 @@ def cmd_doctor(args):
                 continue
             seen_metrics.add(metrics)
             count = 0
-            for _, raw_entry in _iter_jsonl_file(metrics):
+            try:
+                raw_entries = list(_iter_jsonl_file(metrics, strict=True))
+            except StateFileError as exc:
+                report["warnings"].append(f"{metrics}: {exc}")
+                report["captured"][str(metrics)] = 0
+                continue
+            for _, raw_entry in raw_entries:
                 entry = _normalize_metrics_entry(raw_entry)
                 if entry is None:
                     continue
@@ -3710,9 +3979,9 @@ def cmd_doctor(args):
             report["warnings"].append(
                 f"{name}: store exists but nothing was captured for it")
     if args.json:
-        print(json.dumps(report, indent=1))
+        print(json.dumps(report, indent=1, allow_nan=False))
     else:
-        print(json.dumps(report, indent=1))
+        print(json.dumps(report, indent=1, allow_nan=False))
     return 0
 
 
@@ -3730,7 +3999,11 @@ def cmd_rollup(args):
         task_id = metrics.parent.name
         project_id = metrics.parent.parent.parent.name
         task_key = f"{project_id}/{task_id}"
-        entries = _read_metrics(metrics.parent) or []
+        try:
+            entries = _read_metrics(metrics.parent) or []
+        except StateFileError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
         all_entries.extend(entries)
         by_task[task_key] = sum(
             1 for entry in entries
@@ -3743,7 +4016,7 @@ def cmd_rollup(args):
     stats["by_task"] = by_task
     stats["by_task_estimated"] = by_task_estimated
     if args.json:
-        print(json.dumps(stats, indent=1))
+        print(json.dumps(stats, indent=1, allow_nan=False))
     else:
         print(f"rollup over {len(found)} task(s): {stats['calls']} actual "
               f"calls, input {_fmt_int(stats['input'])}, "
