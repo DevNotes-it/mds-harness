@@ -9,11 +9,11 @@ import mds_metrics
 import metrics_paths as paths
 import metrics_state as state_mod
 import metrics_reporting as reporting
-import metrics_readers_opencode as opencode_reader
-import metrics_readers_omp as omp_reader
-import metrics_readers_copilot as copilot_reader
-import metrics_readers_cursor as cursor_reader
-import metrics_readers_vscode as vscode_reader
+from ade import opencode as opencode_reader
+from ade import omp as omp_reader
+from ade import copilot as copilot_reader
+from ade import cursor as cursor_reader
+from ade import vscode as vscode_reader
 
 from metrics_test_base import MetricsTestBase
 

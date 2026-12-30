@@ -11,7 +11,7 @@ import metrics_core as core
 import metrics_paths as paths
 import metrics_state as state_mod
 import metrics_reporting as reporting
-import metrics_readers_cursor as cursor_reader
+from ade import cursor as cursor_reader
 import metrics_commands as commands
 
 from metrics_test_base import MetricsTestBase

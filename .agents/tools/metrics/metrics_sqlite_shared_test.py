@@ -4,9 +4,9 @@
 import unittest
 
 import metrics_core as core
-import metrics_readers_opencode as opencode_reader
-import metrics_readers_copilot as copilot_reader
-import metrics_readers_vscode as vscode_reader
+from ade import opencode as opencode_reader
+from ade import copilot as copilot_reader
+from ade import vscode as vscode_reader
 
 from metrics_test_base import MetricsTestBase
 

@@ -226,5 +226,5 @@ Planned follow-ons to the metrics feature (tracked, not yet built):
       time helpers live in `metrics_core.py`; shared paths in
       `metrics_paths.py`; state/JSONL/dedup in `metrics_state.py`; reporting in
       `metrics_reporting.py`; CLI commands in `metrics_commands.py`; and each
-      ADE has its own `metrics_readers_<ade>.py`. The 151 fixture tests are
-      split with the same boundaries.
+      ADE has its own `ade/<ade>.py`, with its fixture test beside it. The 151
+      fixture tests are split with the same boundaries.

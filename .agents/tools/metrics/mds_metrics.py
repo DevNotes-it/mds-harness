@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """mds_metrics — capture and render LLM usage metrics per task.
 
-Thin CLI entry point. Reader, state, and reporting implementations live in
-the ``metrics_*`` modules beside this file. Stdlib only (ADR 0001).
+Thin CLI entry point. Shared implementations live in the ``metrics_*`` modules
+beside this file; ADE readers live in ``ade/``. Stdlib only (ADR 0001).
 """
 
 import argparse

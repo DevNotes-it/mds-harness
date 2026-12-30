@@ -41,35 +41,35 @@ from metrics_reporting import (
     _render_stats,
     render_metrics_md,
 )
-from metrics_readers_claude import (
+from ade.claude import (
     default_claude_projects,
     read_claude,
 )
-from metrics_readers_copilot import (
+from ade.copilot import (
     _COPILOT_OTHER_WORKTREE,
     default_copilot_db,
     read_copilot,
 )
-from metrics_readers_cursor import (
+from ade.cursor import (
     _cursor_capture_cursor_entries,
     _cursor_task_policy_state,
     cursor_databases,
     default_cursor_db,
     read_cursor_databases,
 )
-from metrics_readers_grok import (
+from ade.grok import (
     default_grok_sessions,
     read_grok,
 )
-from metrics_readers_opencode import (
+from ade.opencode import (
     default_opencode_db,
     read_opencode,
 )
-from metrics_readers_omp import (
+from ade.omp import (
     default_omp_sessions,
     read_omp,
 )
-from metrics_readers_vscode import (
+from ade.vscode import (
     _vscode_accounting_index,
     _vscode_existing_accounting_rows,
     _vscode_ledger_record,

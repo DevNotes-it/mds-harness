@@ -13,7 +13,7 @@ import mds_metrics
 import metrics_core as core
 import metrics_paths as paths
 import metrics_state as state_mod
-import metrics_readers_vscode as vscode_reader
+from ade import vscode as vscode_reader
 import metrics_commands as commands
 
 from metrics_test_base import MetricsTestBase
@@ -170,7 +170,7 @@ class MetricsVSCodeTest(MetricsTestBase):
             "import os, sys, time\n"
             f"sys.path.insert(0, {str(Path(mds_metrics.__file__).parent)!r})\n"
             "import mds_metrics\n"
-            "import metrics_readers_vscode as vscode_reader\n"
+            "from ade import vscode as vscode_reader\n"
             "import metrics_commands as commands\n"
             "real_read_vscode = vscode_reader.read_vscode\n"
             "def slow_read_vscode(*args):\n"

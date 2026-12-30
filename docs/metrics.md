@@ -196,7 +196,8 @@ alongside it:
   dedup/reconciliation.
 - `metrics_reporting.py` — aggregation and Markdown rendering.
 - `metrics_commands.py` — `flush`, `render`, `summary`, `doctor`, and `rollup`.
-- `metrics_readers_<ade>.py` — one reader per supported ADE.
+- `ade/<ade>.py` — one reader per supported ADE, grouped in a flat `ade/`
+  directory with their fixture tests.
 
 The split preserves the CLI contract and the existing command path used by
 triggers, hooks, and install verification.
@@ -213,9 +214,9 @@ python3 .agents/tools/customize/mds_customize_test.py
 
 The current local gate runs 151 metrics tests and 19 customization tests. The
 metrics fixtures are split beside the implementation: shared setup and ADE
-fixture builders live in `metrics_test_base.py`, test modules mirror the
-implementation modules, and `mds_metrics_test.py` discovers the
-`metrics_*_test.py` modules.
+fixture builders live in `metrics_test_base.py`, shared test modules remain at
+the top level, ADE test modules live under `ade/`, and `mds_metrics_test.py`
+discovers the `metrics_*_test.py` modules recursively.
 Fixtures cover reader attribution, deduplication and reconciliation, task-scoped
 state, partial lines, same-inode rewrites, database replacement, escaped SQLite
 URIs, corrupt-store failures, strict metrics reads, non-finite rejection, grok

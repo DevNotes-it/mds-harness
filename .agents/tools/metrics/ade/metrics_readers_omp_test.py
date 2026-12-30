@@ -5,7 +5,7 @@ import json
 import unittest
 
 import mds_metrics
-import metrics_readers_omp as omp_reader
+from ade import omp as omp_reader
 
 from metrics_test_base import MetricsTestBase
 
