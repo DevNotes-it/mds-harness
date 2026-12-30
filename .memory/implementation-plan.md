@@ -127,9 +127,10 @@ Resolve Q8. ✅ Resolved (2026-12-14): **`/mds-contribute`**.
 - [x] Serves the self-improvement "contribute upstream" path — the `self-improvement` skill's outcome now runs `/mds-contribute`.
 - [x] Docs: `docs/commands.md` section + README + `docs/README.md` index; `docs/design/continuity.md` refreshed to the current state.
 
-## Phase 8 — Metrics + usage tracking (PR #5 open)
+## Phase 8 — Metrics + usage tracking (released)
 
-**Status:** implemented on `feat/per-task-metrics` (PR #5, open; not merged).
+**Status:** implemented on `feat/per-task-metrics`, merged through PR #5 as
+`8511570`, and released as `v1.1.0`.
 **Tokens only — the price table was skipped by developer decision (2026-12-17);
 no cost computation.** Trigger capture (opencode, omp, claude-code) and
 on-demand native readers (copilot-cli, grok TUI/headless, VS Code Insiders,
@@ -220,7 +221,10 @@ Planned follow-ons to the metrics feature (tracked, not yet built):
       worktree; fixture tests do not establish live attribution. Stable and
       Windows-native VS Code stores, plus cross-source/checkpoint-only VS Code
       groups, remain separate verification gaps.
-- [ ] **File split** — split `mds_metrics.py` (~1,400 lines) into
-      `metrics_core.py` (schema + helpers + `tail_jsonl`) / `metrics_readers.py`
-      (opencode / omp / claude readers) / `mds_metrics.py` (entry: state +
-      commands + CLI). Developer-approved approach; pending.
+- [ ] **File split** — implemented on `refactor/metrics-module-split`, pending
+      review/merge: `mds_metrics.py` is the thin CLI entry; schema/identity/
+      time helpers live in `metrics_core.py`; shared paths in
+      `metrics_paths.py`; state/JSONL/dedup in `metrics_state.py`; reporting in
+      `metrics_reporting.py`; CLI commands in `metrics_commands.py`; and each
+      ADE has its own `metrics_readers_<ade>.py`. The 151 fixture tests are
+      split with the same boundaries.

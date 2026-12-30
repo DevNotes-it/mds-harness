@@ -44,11 +44,11 @@ only, with no price table.
 
 **Phase 8 status:** core per-task token capture via per-ADE triggers
 (opencode, omp, claude-code) → shared tool → `metrics.jsonl` + rendered
-`metrics.md` is implemented on PR #5, which remains open. Tokens only; no price
-table. Fixture tests and GitHub Actions checks are included on the branch. The
-2026-12-30 review-fix revision addresses the reproduced PR #5 findings and
-passes 151 metrics + 19 customization tests and fresh focused reviews with no
-remaining findings.
+`metrics.md` was merged through PR #5 as `8511570` and released as `v1.1.0`.
+Tokens only; no price table. Fixture tests and GitHub Actions checks are on
+`main`. The behavior-preserving module split is on
+`refactor/metrics-module-split`, with 151 metrics + 19 customization tests
+passing, pending review/merge.
 See `.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
 
 **Remaining backlog (resume pointers):**
@@ -60,8 +60,9 @@ See `.memory/implementation-plan.md` → Phase 8 and `docs/metrics.md`.
   coverage, including late-attribution, stable-snapshot, latest/peak, cross-task
   ledger, concurrent flushes, partial writes, write-ahead crash recovery,
   missing-state reconstruction, full native reconciliation, strict read
-  failures, and the PR #5 trigger-safety hardening; live task attribution and
-  the `mds_metrics.py` file split remain follow-ups.
+  failures, and the PR #5 trigger-safety hardening. The `mds_metrics.py` file
+  split is implemented on `refactor/metrics-module-split`; live task
+  attribution remains a follow-up.
 - **Worktree convention** — ADR 0004 and its task artifacts are being handled in
   separate `worktree-convention` PRs; do not mix them into PR #5.
 - **`/mds-recap` command** — session recap (design questions in the backlog

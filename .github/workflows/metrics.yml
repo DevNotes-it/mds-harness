@@ -20,11 +20,9 @@ jobs:
           python-version: "3.x"
       - name: Compile metrics and customization tools
         run: >-
-          python3 -m py_compile
-          .agents/tools/metrics/mds_metrics.py
-          .agents/tools/metrics/mds_metrics_test.py
-          .agents/tools/customize/mds_customize.py
-          .agents/tools/customize/mds_customize_test.py
+          python3 -m compileall -q
+          .agents/tools/metrics
+          .agents/tools/customize
       - name: Run metrics reader fixtures
         run: python3 .agents/tools/metrics/mds_metrics_test.py
       - name: Run metrics trigger fixtures

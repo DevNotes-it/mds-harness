@@ -1,7 +1,7 @@
 # MDS Harness — requirements for main (merged as v1.0.0)
 
 Captured: 2026-07-17, from conversation with Dariusz.
-Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). Phase 8 core metrics capture is on `feat/per-task-metrics` (PR #5, open; not merged) — tokens only, per-ADE trigger capture; see §15.
+Status: Phases 0–7 implemented and merged to `main` (PR #1, 2026-12-14); released as **v1.0.0** (previous version archived as `v0.1.0`). Phase 8 core metrics capture was merged through PR #5 and released as **v1.1.0** — tokens only, per-ADE trigger capture; see §15.
 
 ## Main rules (govern everything)
 
@@ -256,11 +256,11 @@ repositories:
 
 ## 15. Metrics + usage tracking (Phase 8)
 
-**Current status (2026-12-30):** the core is implemented on PR #5, which is open
-and not merged. Fixture tests and a GitHub Actions workflow are on the branch;
-live ADE stores are not used by CI. The review-fix revision addresses the
-reproduced PR #5 findings and passes 151 metrics + 19 customization fixture
-tests; fresh focused reviews passed with no remaining findings. Live
+**Current status (2026-12-30):** the core was merged through PR #5 and
+released as v1.1.0. Fixture tests and a GitHub Actions workflow are on `main`;
+live ADE stores are not used by CI. The review-fix revision passed fresh
+focused reviews with no remaining findings. The behavior-preserving module
+split is on `refactor/metrics-module-split`, pending review/merge. Live
 attribution checks remain open.
 
 Per-task LLM usage capture. Decisions (2026-12-17/18):
@@ -334,4 +334,4 @@ Per-task LLM usage capture. Decisions (2026-12-17/18):
 - This file is temporary working memory, tracked in git at `.mds-harness/.memory/`. Not shipped content yet. When mds-harness gets a proper memory approach, it moves there — or is removed if unneeded.
 - Actionable next steps live in `implementation-plan.md` (same folder) — a living checklist aligned with these requirements.
 - **Content rule:** all shipped content must be MDS-original — no references to any third-party or source project, its org, or its internal names/files, in any tracked file (docs, memory, code, templates). Sweep for this before every commit/push.
-- Current repo state (2026-12-30): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core is on `feat/per-task-metrics` (PR #5, open; not merged), with fixture tests and CI added. Tags: `v0.1.0` (pre-work archive), `v1.0.0` (release). The PR #5 review-fix revision is implemented with 151 metrics + 19 customization tests; fresh focused reviews passed with no remaining findings. Live attribution checks and stable/Windows VS Code verification stay in this branch's backlog.
+- Current repo state (2026-12-30): `main` is canonical; Phases 0–7 shipped as v1.0.0 (`bb9452f`). Phase 8 core was merged through PR #5 as `8511570` and released as `v1.1.0`. Tags: `v0.1.0` (pre-work archive), `v1.0.0`, `v1.1.0`. The behavior-preserving metrics module split is on `refactor/metrics-module-split`, with 151 metrics + 19 customization tests passing, pending review/merge. Live attribution checks and stable/Windows VS Code verification remain follow-ups.
