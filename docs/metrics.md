@@ -215,8 +215,8 @@ python3 .agents/tools/customize/mds_customize_test.py
 The current local gate runs 151 metrics tests and 19 customization tests. The
 metrics fixtures are split beside the implementation: shared setup and ADE
 fixture builders live in `metrics_test_base.py`, shared test modules remain at
-the top level, ADE test modules live under `ade/`, and `mds_metrics_test.py`
-discovers the `metrics_*_test.py` modules recursively.
+the top level, ADE test modules use `<ade>_test.py` names under `ade/`, and
+`mds_metrics_test.py` discovers both shared and ADE test modules.
 Fixtures cover reader attribution, deduplication and reconciliation, task-scoped
 state, partial lines, same-inode rewrites, database replacement, escaped SQLite
 URIs, corrupt-store failures, strict metrics reads, non-finite rejection, grok
