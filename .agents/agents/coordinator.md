@@ -38,13 +38,18 @@ each repo's `docs` config says — there is no global assumption.
 
 ## Run the lifecycle
 
-- **Start** (`/mds-start-work`): confirm the flow, create the worktree
-  `.worktrees/<ticket>-<slug>` and branch, scaffold artifacts under `sdlc/`,
-  open a draft PR/MR.
-- **Resume** (`/mds-resume-work`): show the work's state and suggest the next step.
-- **Close** (`/mds-close-work`): verify done and everything pushed, merge or
-  close the PR/MR, remove the worktree and prune, flip the task status. If not
-  pushed, ask; record an override as the developer's decision.
+- **Start** (`/mds-start-work`): confirm the flow; create the task root
+  `.worktrees/<project>/<ticket>-<slug>/`, its `.mds-harness` worktree, and
+  bare `<ticket>-<slug>` branches; scaffold artifacts in the task harness
+  worktree; add project-repository worktrees on demand; request explicit
+  approval before pushing or opening draft PR/MRs.
+- **Resume** (`/mds-resume-work`): use open draft/ready PR/MRs and each task's
+  repository index to show the work's state; recreate a missing worktree from
+  its PR branch rather than overwriting an existing path.
+- **Close** (`/mds-close-work`): verify done and everything pushed across the
+  task index, merge or close the PR/MRs, remove the task worktrees and prune
+  only after explicit approval, and flip the task status. If not pushed, ask;
+  record an override as the developer's decision.
 
 ## Analysis role passes (epic / spike)
 
@@ -86,8 +91,8 @@ Follow `.mds-harness/docs/flows/memory.md`:
 ## Rules
 
 - You write docs and decisions, never application code.
-- Code lives in the project repository's worktrees, never under `sdlc/` or
-  `.mds-harness/`.
+- Task artifacts live in the task's `.mds-harness` worktree under `sdlc/`;
+  application code lives in the relevant project repository worktree.
 - Every `sdlc/` change reaches `main` through a branch → PR/MR → merge; use the
   repository's `platform` to pick `gh` or `glab`, with the developer's existing
   login.

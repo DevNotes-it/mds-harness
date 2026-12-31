@@ -104,7 +104,8 @@ Contribute an improvement to the MDS Harness upstream
 
 The Coordinator drives three commands that move a ticket through the SDLC
 (`docs/flows/`). Each records the developer's skips and decisions in the task
-definition.
+definition. New tasks use a task root with a team harness worktree and aligned
+bare branches in every involved project repository.
 
 ### `/mds-start-work [ticket] [description]`
 
@@ -112,25 +113,34 @@ Start work on a ticket.
 
 - Infers the flow from the description (asks 1–2 questions only if unclear) and
   tags the task type.
-- Creates the worktree `.worktrees/<ticket>-<slug>` and branch, and scaffolds
-  artifacts under `sdlc/`.
-- Opens a draft PR/MR from `templates/pr-description.md`.
+- Creates `.worktrees/<project>/<ticket>-<slug>/`, its `.mds-harness` worktree,
+  and project-repository worktrees on demand, all using the bare
+  `<ticket>-<slug>` branch.
+- Scaffolds artifacts in the task harness worktree under
+  `sdlc/<project-id>/`.
+- Requests explicit approval before pushing or opening draft PR/MRs, then
+  records the repository and PR/MR index in the task definition.
 
 ### `/mds-resume-work [ticket]`
 
 Resume work.
 
-- With no argument: lists in-progress tasks (owner + status under `sdlc/`) and
-  asks which to resume.
-- Reads the task's `handover.md` (the resume point) and suggests the next step.
+- With no argument: lists open draft/ready PR/MRs and in-progress task-root
+  worktrees, and asks which to resume.
+- Reads the selected task's `handover.md` (the resume point) and suggests the
+  next step.
+- Recreates a missing task worktree from its PR branch; it does not overwrite
+  or reset an existing worktree.
 
 ### `/mds-close-work [ticket]`
 
 Close work.
 
-- Confirms done + everything pushed; merges or closes the PR/MR.
-- Renders `metrics.md` from an existing task `metrics.jsonl` and adds the
-  `mds_metrics.py summary` output to close notes before worktree cleanup;
-  missing metrics does not block closure.
-- Removes the worktree and prunes; flips the task status to done.
+- Uses the task definition's repository index to confirm every PR/MR is merged
+  or closed and everything is pushed.
+- Drains and renders metrics from the task's harness worktree, then adds the
+  `mds_metrics.py summary` output to close notes; missing metrics does not
+  block closure.
+- Removes the task worktrees and prunes only after explicit approval; flips the
+  task status to done.
 - If not pushed: asks; an override is recorded in the task definition.

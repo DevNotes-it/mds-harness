@@ -6,26 +6,35 @@ question per brief, one compact result per handoff.**
 
 ## Where memory lives
 
-Every memory belongs to the work it concerns — under that work's directory.
+Every memory belongs to the work it concerns — under that work's task-root
+harness worktree.
 
 ```text
-sdlc/<project-id>/tasks/<ticket>-<slug>/
-  task-definition.md             # Coordinator-owned — the task's contract
-  handover.md                    # the single resume point
-  memory/
-    <agent-slug>/
-      <session-id>.md            # per-session working memory
+.worktrees/<project>/<ticket>-<slug>/.mds-harness/
+  sdlc/<project-id>/tasks/<ticket>-<slug>/
+    task-definition.md           # Coordinator-owned — the task's contract
+    implementation-plan.md
+    handover.md                  # the single resume point
+    memory/
+      <agent-slug>/
+        <session-id>.md          # per-session working memory
 ```
 
+Epic artifacts use the task root's harness worktree in the same way:
+
 ```text
-sdlc/<project-id>/epics/<ticket>-<slug>/
-  README.md
-  implementation-plan.md
-  summary.md
-  memory/
-    <role>.md                    # ba / architect / qa / devops / security / research
-  decisions/
+.worktrees/<project>/<ticket>-<slug>/.mds-harness/
+  sdlc/<project-id>/epics/<ticket>-<slug>/
+    README.md
+    implementation-plan.md
+    summary.md
+    memory/
+      <role>.md                  # ba / architect / qa / devops / security / research
+    decisions/
 ```
+
+The shared `.mds-harness/sdlc/` tree remains a fallback for tasks created
+before this convention; it is not the primary location for new task memory.
 
 ## One owner per file (no edit conflicts)
 

@@ -71,8 +71,9 @@ Grouped by area. These are *what* the product does; the *how* lives in ADRs.
 ### Flows & fast track
 
 - Defined flows for how work moves through the SDLC.
-- A fast track for small changes/fixes: lightweight, but always in worktrees
-  (`.worktrees/<ticket>-<slug>`) and auto-creating a draft PR/MR.
+- A fast track for small changes/fixes: lightweight, but always in a task root
+  (`.worktrees/<project>/<ticket>-<slug>/`) with a team harness worktree,
+  aligned bare branches, and draft PR/MRs created after explicit approval.
 
 ### Workspace & documentation
 
@@ -98,6 +99,9 @@ Grouped by area. These are *what* the product does; the *how* lives in ADRs.
 - Per-task LLM usage capture: thin per-ADE triggers (opencode, omp,
   claude-code) invoke one shared Python tool that reads each ADE's native
   usage store and appends to the task's committed `metrics.jsonl`.
+- Task artifacts and metrics live in the task's team harness worktree; the
+  resolver supports a cwd inside the task's harness worktree or a
+  project-repository worktree and retains legacy shared-artifact fallbacks.
 - Tokens only — no cost computation; no price table is shipped.
 - Rendered `metrics.md` per task; `rollup` aggregates across tasks (CI entry
   point). Capture is background + idempotent; gaps degrade + report.
