@@ -19,8 +19,8 @@ In `templates/documents/`:
 | `meeting-notes.md` | A meeting's agenda, notes, decisions, and actions. |
 | `user-stories.md` | User stories with acceptance criteria. |
 
-Planning artifacts live in your team harness repo under
-`sdlc/<project-id>/…` (see [flows](flows/README.md)).
+Planning artifacts live in the task's team harness worktree; their location is
+defined once in [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
 
 ## Other templates
 

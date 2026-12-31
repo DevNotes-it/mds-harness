@@ -15,8 +15,32 @@ def find_workspace(start):
         if (candidate / ".mds-harness").is_dir():
             return candidate
     return None
+
+
+def workspace_from_path(start):
+    """Return the workspace root for a task-worktree path when derivable.
+
+    The task-worktree layout is defined once in
+    ``docs/workspace-layout.md#task-worktrees``. A task root contains its own
+    `.mds-harness` directory, so searching upward from a project worktree
+    would mistake that task root for the workspace. Use the workspace-root
+    `.worktrees` component first, then fall back to the generic search for
+    paths outside the convention.
+    """
+    current = Path(start).resolve()
+    parts = current.parts
+    indexes = [i for i, part in enumerate(parts) if part == ".worktrees"]
+    if indexes:
+        wi = indexes[-1]
+        if wi:
+            return Path(*parts[:wi])
+    return find_workspace(current)
+
+
 def default_state_file(workspace):
     return workspace / ".mds-harness" / ".metrics" / "state.json"
+
+
 def under_or_equal(path, root):
     """True when `path` equals `root` or lives under it.
 
@@ -32,27 +56,54 @@ def under_or_equal(path, root):
     except (OSError, RuntimeError, TypeError, ValueError):
         return False
     return path == root or root in path.parents
-def resolve_task_from_cwd():
-    """Resolve (task_dir, worktree) from the current directory via the
-    worktree convention `<workspace>/.worktrees/<project>/<task>/<repo>`.
-    Returns None when the cwd is not inside a task worktree."""
+
+
+def resolve_task_context_from_cwd():
+    """Resolve task artifacts, repository worktree, and workspace from cwd.
+
+    The normative layout and fallback order are defined once in
+    ``docs/workspace-layout.md#task-worktrees``. This resolver implements
+    that contract for both the team-harness worktree and project-repository
+    worktrees.
+    """
     parts = Path.cwd().resolve().parts
-    if ".worktrees" not in parts:
+    indexes = [i for i, part in enumerate(parts) if part == ".worktrees"]
+    if not indexes:
         return None
-    wi = parts.index(".worktrees")
+    wi = indexes[-1]
     if len(parts) - wi < 4:
         return None
     project, task = parts[wi + 1], parts[wi + 2]
+    task_root = Path(*parts[:wi + 3])
     worktree = Path(*parts[:wi + 4])
     workspace = Path(*parts[:wi])
-    candidates = [
-        worktree / "sdlc" / project / "tasks" / task,
-        workspace / ".mds-harness" / "sdlc" / project / "tasks" / task,
-    ]
+    canonical = (task_root / ".mds-harness" / "sdlc" / project / "tasks" /
+                 task)
+    repo_local = worktree / "sdlc" / project / "tasks" / task
+    shared = workspace / ".mds-harness" / "sdlc" / project / "tasks" / task
+    candidates = [canonical]
+    if repo_local != canonical:
+        candidates.append(repo_local)
+    candidates.append(shared)
     for candidate in candidates:
         if candidate.is_dir():
-            return candidate, worktree
+            return {
+                "task_dir": candidate,
+                "worktree": worktree,
+                "workspace": workspace,
+                "task_root": task_root,
+            }
     return None
+
+
+def resolve_task_from_cwd():
+    """Return (task_dir, worktree), or None outside a known task worktree."""
+    context = resolve_task_context_from_cwd()
+    if not context:
+        return None
+    return context["task_dir"], context["worktree"]
+
+
 def _cursor_valid_uri_shape(uri):
     """Return whether known Cursor URI fields have native shapes.
 

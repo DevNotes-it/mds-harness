@@ -41,7 +41,8 @@ billing-grade.
 
 - A cursor reader reads cursor's `state.vscdb` (`cursorDiskKV` →
   `composerData:<id>` → `contextTokensUsed`) for conversations whose workspace
-  folder maps to a task worktree (`.worktrees/<project>/<task>/<repo>`).
+  folder maps to a task worktree as defined in
+  [Workspace layout → Task worktrees](../../workspace-layout.md#task-worktrees).
   `ItemTable.workspaceMetadata.entries` and `composerHeaders` supply workspace
   attribution; Windows and WSL URI forms are normalized.
 - Each matching conversation contributes estimated snapshot entries:

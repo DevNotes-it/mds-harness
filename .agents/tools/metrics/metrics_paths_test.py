@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixture tests for MetricsPathsTest."""
 
+import os
 import unittest
 
 import metrics_paths as paths
@@ -8,6 +9,89 @@ import metrics_paths as paths
 from metrics_test_base import MetricsTestBase
 
 class MetricsPathsTest(MetricsTestBase):
+    def test_workspace_from_path_uses_outer_workspace(self):
+        workspace = (self.tmp / "workspace-from-path").resolve()
+        task_root = workspace / ".worktrees" / "proj" / "task-x"
+        repo = task_root / "repo"
+        harness = task_root / ".mds-harness"
+        repo.mkdir(parents=True)
+        harness.mkdir()
+
+        self.assertEqual(paths.workspace_from_path(repo), workspace)
+        self.assertEqual(paths.workspace_from_path(harness), workspace)
+
+    def test_resolve_task_context_prefers_canonical_artifacts(self):
+        workspace = (self.tmp / "canonical-context").resolve()
+        task_root = workspace / ".worktrees" / "proj" / "task-x"
+        repo = task_root / "repo"
+        harness = task_root / ".mds-harness"
+        canonical = (harness / "sdlc" / "proj" / "tasks" / "task-x")
+        shared = (workspace / ".mds-harness" / "sdlc" / "proj" / "tasks" /
+                  "task-x")
+        repo.mkdir(parents=True)
+        canonical.mkdir(parents=True)
+        shared.mkdir(parents=True)
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            context = paths.resolve_task_context_from_cwd()
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(context["task_dir"], canonical)
+        self.assertEqual(context["worktree"], repo)
+        self.assertEqual(context["workspace"], workspace)
+        self.assertEqual(context["task_root"], task_root)
+
+    def test_resolve_task_context_from_harness_worktree(self):
+        workspace = (self.tmp / "harness-context").resolve()
+        task_root = workspace / ".worktrees" / "proj" / "task-x"
+        harness = task_root / ".mds-harness"
+        canonical = (harness / "sdlc" / "proj" / "tasks" / "task-x")
+        canonical.mkdir(parents=True)
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(harness)
+            context = paths.resolve_task_context_from_cwd()
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(context["task_dir"], canonical)
+        self.assertEqual(context["worktree"], harness)
+        self.assertEqual(context["workspace"], workspace)
+
+    def test_resolve_task_context_falls_back_to_shared(self):
+        workspace = (self.tmp / "shared-context").resolve()
+        task_root = workspace / ".worktrees" / "proj" / "task-x"
+        repo = task_root / "repo"
+        shared = (workspace / ".mds-harness" / "sdlc" / "proj" / "tasks" /
+                  "task-x")
+        repo.mkdir(parents=True)
+        shared.mkdir(parents=True)
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            context = paths.resolve_task_context_from_cwd()
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(context["task_dir"], shared)
+
+    def test_resolve_task_context_falls_back_to_repo_local(self):
+        workspace = (self.tmp / "repo-local-context").resolve()
+        task_root = workspace / ".worktrees" / "proj" / "task-x"
+        repo = task_root / "repo"
+        repo_local = repo / "sdlc" / "proj" / "tasks" / "task-x"
+        repo_local.mkdir(parents=True)
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            context = paths.resolve_task_context_from_cwd()
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(context["task_dir"], repo_local)
+
     def test_malformed_file_uri_is_ignored(self):
         self.assertIsNone(paths._cursor_uri_path("file://[::1"))
         db = self.tmp / "cursor-malformed-uri.db"

@@ -4,13 +4,16 @@ A small change or fix that fits in one focused change. The lightest flow.
 
 ## Steps
 
-1. Create the worktree `.worktrees/<ticket>-<slug>` and branch.
-2. Implement the change.
-3. Open a draft PR/MR using `templates/pr-description.md`.
-4. Review.
-5. Merge, then remove the worktree and prune.
+1. Normalize the change to `<ticket>-<slug>` (lowercase kebab).
+2. Create the task root, team harness worktree, and aligned bare branches as
+   defined in [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
+3. Implement the change in the relevant project-repository worktree.
+4. Request explicit approval before pushing or opening a draft PR/MR.
+5. Review, merge, then remove the worktrees and prune after explicit approval.
 
 ## Gates
 
 - No task definition file is required; the PR/MR is the record.
+- Every new task still follows
+  [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
 - If the change grows beyond a small fix, escalate to the [task](task.md) flow.

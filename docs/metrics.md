@@ -52,13 +52,14 @@ rendering, so a suppressed trailing event cannot strand the task's last usage.
 
 - **Per task** (committed): `<task-dir>/metrics.jsonl` — append-only, one JSON
   object per captured usage item (model call, turn, or Cursor snapshot) — plus
-  `metrics.md` (rendered report).
+  `metrics.md` (rendered report). The task directory is defined once in
+  [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
 - **Watermark / dedup state** (gitignored, never committed):
   `<workspace>/.mds-harness/.metrics/`.
-- **Attribution**: the worktree path
-  `<workspace>/.worktrees/<project>/<task>/<repo>` maps a session's directory
-  to its task dir `sdlc/<project>/tasks/<task>`. Sessions outside task
-  worktrees are not captured.
+- **Attribution**: the resolver implements the cwd support, artifact-location
+  order, and workspace derivation defined in
+  [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
+  A cwd outside a task worktree is not captured.
 
 ## How token usage is retrieved per ADE
 
@@ -86,7 +87,7 @@ last-occurrence reconciliation. Non-finite token values are rejected, all
 SQLite paths use escaped read-only URIs, corrupt SQLite stores fail closed, and
 an unreadable `metrics.jsonl` aborts flush/render instead of producing a zero
 report. `doctor` reports store/trigger presence and capture counts, including
-legacy flat task layouts, but does not prove end-to-end capture.
+task-root and legacy flat layouts, but does not prove end-to-end capture.
 opencode / omp / claude-code / copilot-cli give actual per-request tokens;
 grok TUI and headless give persisted per-turn totals; Cursor gives estimates
 only; VS Code Insiders gives totals from exact same-source usage records, at

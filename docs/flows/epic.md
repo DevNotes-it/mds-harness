@@ -8,8 +8,8 @@ Large work, split into tasks.
    adding Security and Researcher as needed.
 2. Write the implementation plan: the map of tasks, status, and dependencies.
 3. Split into tasks; each task runs the [task](task.md) flow.
-4. Merge the planning artifacts to `sdlc/` main; the planning worktree is
-   cleaned up after.
+4. Merge the planning artifacts to `main`; the planning worktree is cleaned up
+   after explicit approval.
 
 ## Gates
 

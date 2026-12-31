@@ -6,9 +6,10 @@ A time-boxed question. No delivery commitment.
 
 1. Scope the question and set a time box.
 2. Research the answer (Researcher agent or inline).
-3. Write findings under `sdlc/<project-id>/spikes/<ticket>-<slug>/`.
+3. Write findings in the task harness worktree at the location defined in
+   [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
 4. Create follow-up task definitions for anything the spike surfaces.
-5. Merge to `sdlc/` main.
+5. Merge to `main`.
 
 ## Gates
 
