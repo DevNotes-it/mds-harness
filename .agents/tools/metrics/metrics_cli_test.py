@@ -34,6 +34,36 @@ class MetricsCliTest(MetricsTestBase):
         self.assertEqual(report["captured_total"], 1)
         self.assertIn(str(metrics), report["captured"])
 
+    def test_doctor_from_task_worktree_uses_outer_workspace(self):
+        import io
+        from contextlib import redirect_stdout
+
+        workspace = (self.tmp / "doctor-task-ws").resolve()
+        task_root = workspace / ".worktrees" / "proj" / "task-x"
+        repo = task_root / "repo"
+        task = (task_root / ".mds-harness" / "sdlc" / "proj" / "tasks" /
+                "task-x")
+        repo.mkdir(parents=True)
+        task.mkdir(parents=True)
+        metrics = task / "metrics.jsonl"
+        metrics.write_text(json.dumps({
+            "source": "opencode", "ts": "2026-12-31T10:00:00Z",
+        }) + "\n")
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            output = io.StringIO()
+            with redirect_stdout(output):
+                rc = mds_metrics.main(["doctor", "--json"])
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(rc, 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["workspace"], str(workspace))
+        self.assertEqual(report["captured_total"], 1)
+        self.assertIn(str(metrics), report["captured"])
+
     def test_doctor_discovers_one_level_flat_metrics(self):
         import io
         from contextlib import redirect_stdout
@@ -81,6 +111,30 @@ class MetricsCliTest(MetricsTestBase):
                                    "--opencode-db", str(db),
                                    "--state-file", str(self.state_dir / "state.json")])
             self.assertEqual(rc, 0)
+        finally:
+            os.chdir(old_cwd)
+
+    def test_flush_auto_uses_task_root_artifacts_and_workspace_state(self):
+        old_cwd = os.getcwd()
+        try:
+            workspace = self.tmp / "canonical-ws"
+            task_root = workspace / ".worktrees" / "proj" / "task-y"
+            repo = task_root / "repo"
+            task = (task_root / ".mds-harness" / "sdlc" / "proj" /
+                    "tasks" / "task-y")
+            repo.mkdir(parents=True)
+            task.mkdir(parents=True)
+            db = self.tmp / "canonical-auto.db"
+            self.make_opencode_db(db, directory=str(repo))
+            os.chdir(repo)
+            rc = mds_metrics.main(["flush", "--source", "opencode", "--auto",
+                                   "--opencode-db", str(db)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(self.read_task(task)), 1)
+            state = workspace / ".mds-harness" / ".metrics" / "state.json"
+            self.assertTrue(state.is_file())
+            self.assertFalse(
+                (task_root / ".mds-harness" / ".metrics" / "state.json").exists())
         finally:
             os.chdir(old_cwd)
 

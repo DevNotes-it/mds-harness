@@ -37,16 +37,21 @@ type Resolved = { taskDir: string; worktree: string; workspace: string }
 function resolveTask(dir: string): Resolved | null {
   // Worktree convention: <workspace>/.worktrees/<project>/<task>/<repo>[...]
   const parts = path.resolve(dir).split(path.sep)
-  const wi = parts.indexOf(".worktrees")
+  const wi = parts.lastIndexOf(".worktrees")
   if (wi === -1 || parts.length - wi < 4) return null
   const project = parts[wi + 1]
   const task = parts[wi + 2]
+  const taskRoot = parts.slice(0, wi + 3).join(path.sep)
   const worktree = parts.slice(0, wi + 4).join(path.sep)
   const workspace = parts.slice(0, wi).join(path.sep)
-  const candidates = [
-    path.join(worktree, "sdlc", project, "tasks", task),
-    path.join(workspace, ".mds-harness", "sdlc", project, "tasks", task),
-  ]
+  const canonical = path.join(taskRoot, ".mds-harness", "sdlc", project,
+    "tasks", task)
+  const repoLocal = path.join(worktree, "sdlc", project, "tasks", task)
+  const shared = path.join(workspace, ".mds-harness", "sdlc", project,
+    "tasks", task)
+  const candidates = [canonical]
+  if (repoLocal !== canonical) candidates.push(repoLocal)
+  candidates.push(shared)
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
       return { taskDir: candidate, worktree, workspace }

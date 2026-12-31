@@ -18,6 +18,7 @@ from metrics_paths import (
     default_state_file,
     find_workspace,
     resolve_task_from_cwd,
+    workspace_from_path,
 )
 from metrics_state import (
     _append_jsonl,
@@ -104,7 +105,7 @@ def cmd_flush(args):
         print(f"error: task dir not found: {task_dir}", file=sys.stderr)
         return 1
     workspace = Path(args.workspace) if args.workspace else (
-        find_workspace(worktree) or find_workspace(task_dir))
+        workspace_from_path(worktree) or workspace_from_path(task_dir))
     state_path = _canonical_state_path(
         Path(args.state_file) if args.state_file
         else default_state_file(workspace) if workspace else None)
@@ -439,7 +440,7 @@ def cmd_summary(args):
 
 def cmd_doctor(args):
     workspace = Path(args.workspace) if args.workspace \
-        else find_workspace(os.getcwd())
+        else workspace_from_path(os.getcwd())
     if not workspace:
         print("error: no workspace found from cwd "
               "(expected a `.mds-harness/` directory above)",
