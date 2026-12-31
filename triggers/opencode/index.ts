@@ -35,7 +35,7 @@ const TERMINAL_EVENT_TYPES = new Set([
 type Resolved = { taskDir: string; worktree: string; workspace: string }
 
 function resolveTask(dir: string): Resolved | null {
-  // Worktree convention: <workspace>/.worktrees/<project>/<task>/<repo>[...]
+  // Task-worktree layout: docs/workspace-layout.md#task-worktrees
   const parts = path.resolve(dir).split(path.sep)
   const wi = parts.lastIndexOf(".worktrees")
   if (wi === -1 || parts.length - wi < 4) return null

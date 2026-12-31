@@ -104,8 +104,8 @@ Contribute an improvement to the MDS Harness upstream
 
 The Coordinator drives three commands that move a ticket through the SDLC
 (`docs/flows/`). Each records the developer's skips and decisions in the task
-definition. New tasks use a task root with a team harness worktree and aligned
-bare branches in every involved project repository.
+definition. New tasks follow the single-source task-worktree rules in
+[Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
 
 ### `/mds-start-work [ticket] [description]`
 
@@ -113,11 +113,10 @@ Start work on a ticket.
 
 - Infers the flow from the description (asks 1–2 questions only if unclear) and
   tags the task type.
-- Creates `.worktrees/<project>/<ticket>-<slug>/`, its `.mds-harness` worktree,
-  and project-repository worktrees on demand, all using the bare
-  `<ticket>-<slug>` branch.
-- Scaffolds artifacts in the task harness worktree under
-  `sdlc/<project-id>/`.
+- Creates the task root, team harness worktree, and project-repository
+  worktrees on demand exactly as defined in
+  [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
+- Scaffolds artifacts in the task harness worktree under `sdlc/<project-id>/`.
 - Requests explicit approval before pushing or opening draft PR/MRs, then
   records the repository and PR/MR index in the task definition.
 

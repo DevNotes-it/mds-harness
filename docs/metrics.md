@@ -52,15 +52,14 @@ rendering, so a suppressed trailing event cannot strand the task's last usage.
 
 - **Per task** (committed): `<task-dir>/metrics.jsonl` — append-only, one JSON
   object per captured usage item (model call, turn, or Cursor snapshot) — plus
-  `metrics.md` (rendered report). For new tasks the task dir is
-  `<task-root>/.mds-harness/sdlc/<project>/tasks/<task>`.
+  `metrics.md` (rendered report). The task directory is defined once in
+  [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
 - **Watermark / dedup state** (gitignored, never committed):
   `<workspace>/.mds-harness/.metrics/`.
-- **Attribution**: from a cwd inside the task's `.mds-harness` worktree or a
-  project-repository worktree, the resolver checks the task-root artifact dir
-  first, then the repository-local `sdlc/` location, then the shared
-  `.mds-harness/sdlc/` location. A cwd at the task root itself, or outside a
-  task worktree, is not captured.
+- **Attribution**: the resolver implements the cwd support, artifact-location
+  order, and workspace derivation defined in
+  [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
+  A cwd outside a task worktree is not captured.
 
 ## How token usage is retrieved per ADE
 

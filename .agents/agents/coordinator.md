@@ -38,9 +38,12 @@ each repo's `docs` config says — there is no global assumption.
 
 ## Run the lifecycle
 
-- **Start** (`/mds-start-work`): confirm the flow; create the task root
-  `.worktrees/<project>/<ticket>-<slug>/`, its `.mds-harness` worktree, and
-  bare `<ticket>-<slug>` branches; scaffold artifacts in the task harness
+The task-worktree layout and safety rules are defined once in
+`.mds-harness/docs/workspace-layout.md#task-worktrees`. Use that section as
+the single source of truth; do not restate or vary it.
+
+- **Start** (`/mds-start-work`): confirm the flow; create the task worktrees
+  and bare branches defined there; scaffold artifacts in the task harness
   worktree; add project-repository worktrees on demand; request explicit
   approval before pushing or opening draft PR/MRs.
 - **Resume** (`/mds-resume-work`): use open draft/ready PR/MRs and each task's

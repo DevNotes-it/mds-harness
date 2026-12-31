@@ -49,31 +49,14 @@ suggest, confirm with the developer, record the answer. See
 
 ## Where artifacts live
 
-Each new task has its own team harness worktree under the task root. Planning
-artifacts live there, under `sdlc/`:
+The task-worktree layout and artifact paths are defined once in
+[Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
+Flows use that section as the single source of truth.
 
-```text
-.worktrees/<project>/<ticket>-<slug>/.mds-harness/
-  sdlc/<project-id>/
-    epics/<ticket>-<slug>/
-      README.md               # overview + links
-      implementation-plan.md  # the map: tasks, status, dependencies
-      summary.md              # snapshot, milestones, open questions, decisions, risks
-      memory/                 # per-role analysis: ba, architect, qa, devops, security, research
-      decisions/              # ADR-lite decision candidates
-    tasks/<ticket>-<slug>/
-      task-definition.md      # id / title / status / owner / branch / links
-      implementation-plan.md
-      handover.md             # the single resume point
-      memory/<agent>/<session>.md   # per-session working memory
-    spikes/<ticket>-<slug>/
-      findings.md             # result + follow-up task definitions
-```
-
-The shared `.mds-harness/sdlc/` tree remains supported as a fallback for
-existing tasks. Every change under `sdlc/` reaches `main` through a branch →
-PR/MR → merge. Code never goes there; the task definition's repository index
-links to the code worktrees.
+The shared `.mds-harness/sdlc/` tree remains a fallback for existing tasks.
+Every change under `sdlc/` reaches `main` through a branch → PR/MR → merge.
+Code never goes there; the task definition's repository index links to the
+code worktrees.
 
 How agents store memory, who owns each file, and the scoped-read / compact-handoff
 rules: [memory.md](memory.md).

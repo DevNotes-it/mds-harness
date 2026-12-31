@@ -53,3 +53,85 @@ files it added.
 |---|---|---|
 | `.mds-harness/config.yaml` | Team | Repositories + the `harness` source/version block. |
 | `.mds-user-config.yaml` | Developer | ADE selection + developer identity; never committed. |
+
+## Task worktrees
+
+This section is the single source of truth for per-task worktree layout,
+branch naming, artifact location, resolution order, repository indexing, and
+lifecycle safety rules. ADR 0004 records the decision; flows, commands, PRD,
+and metrics documentation link here instead of repeating the layout.
+
+For task `<ticket>-<slug>` in project `<project>`, use:
+
+```text
+<project-root>/.worktrees/<project>/<ticket>-<slug>/
+  .mds-harness/       # team harness repository worktree
+  <repo>/             # project repository worktree, added as needed
+```
+
+Every new task gets a `.mds-harness` worktree because its task definition and
+planning artifacts live there. A project repository gets a worktree when it
+enters the task's scope; the number of project worktrees is not fixed in
+advance.
+
+### Branches
+
+The branch name in every repository is the bare `<ticket>-<slug>`. It does not
+have a `task/`, `feat/`, `docs/`, or `fix/` prefix. Existing prefixed branches
+are not renamed by this convention.
+
+### Task artifacts
+
+For new tasks, canonical artifacts live at:
+
+```text
+.worktrees/<project>/<ticket>-<slug>/.mds-harness/
+  sdlc/<project-id>/
+    tasks/<ticket>-<slug>/
+    epics/<ticket>-<slug>/
+    spikes/<ticket>-<slug>/
+```
+
+Task metrics belong in the task's `metrics.jsonl` and rendered `metrics.md`
+under the same task directory.
+
+### Resolution and state
+
+The metrics resolver supports a cwd inside the task's `.mds-harness` worktree
+or a project-repository worktree. It checks artifact locations in this order:
+
+1. Canonical task-root `.mds-harness/sdlc/` location.
+2. Repository-local `sdlc/` location, when different.
+3. Shared workspace `.mds-harness/sdlc/` location.
+
+The workspace used for `.mds-harness/.metrics/state.json` is the outer project
+root, not the task root. Watermark and deduplication state must remain keyed
+so separate task worktrees cannot collide.
+
+### Repository and PR index
+
+Each task definition records every repository in the task: repository URL,
+local worktree path, bare branch name, and PR/MR number or URL. A repository
+without commits has no PR/MR yet; record that explicitly. Update the index when
+a repository, branch, or PR/MR changes state.
+
+On resume, open draft and ready PR/MRs are an index of in-progress work. A
+missing task worktree is recreated from its PR branch at the task-root path;
+an existing worktree is never silently overwritten or reset. If the platform
+API is unavailable, report the limitation rather than claim the task state was
+verified.
+
+### Lifecycle and safety
+
+- Task artifacts are created before implementation code.
+- Project worktrees are added on demand with the same bare branch name.
+- Push, PR/MR creation, merge, branch deletion, and worktree cleanup require
+  explicit developer approval.
+- Close uses the task index to verify every PR/MR and worktree before cleanup.
+
+### Legacy tasks
+
+Existing tasks and prefixed branches remain supported. Shared
+`.mds-harness/sdlc/` remains a fallback for tasks created before this
+convention. Migration, branch renaming, artifact copying, and shared-artifact
+removal require separate explicit approval and are never automatic.

@@ -20,10 +20,12 @@ def find_workspace(start):
 def workspace_from_path(start):
     """Return the workspace root for a task-worktree path when derivable.
 
-    A task root contains its own `.mds-harness` directory. Searching upward
-    from a project worktree would therefore mistake that task root for the
-    workspace. Use the workspace-root `.worktrees` component first, then fall
-    back to the generic search for paths outside the convention.
+    The task-worktree layout is defined once in
+    ``docs/workspace-layout.md#task-worktrees``. A task root contains its own
+    `.mds-harness` directory, so searching upward from a project worktree
+    would mistake that task root for the workspace. Use the workspace-root
+    `.worktrees` component first, then fall back to the generic search for
+    paths outside the convention.
     """
     current = Path(start).resolve()
     parts = current.parts
@@ -59,9 +61,10 @@ def under_or_equal(path, root):
 def resolve_task_context_from_cwd():
     """Resolve task artifacts, repository worktree, and workspace from cwd.
 
-    The canonical per-task harness artifacts are checked first for both the
-    team-harness worktree and a project-repository worktree. Repository-local
-    and shared layouts remain fallbacks for existing tasks.
+    The normative layout and fallback order are defined once in
+    ``docs/workspace-layout.md#task-worktrees``. This resolver implements
+    that contract for both the team-harness worktree and project-repository
+    worktrees.
     """
     parts = Path.cwd().resolve().parts
     indexes = [i for i, part in enumerate(parts) if part == ".worktrees"]
