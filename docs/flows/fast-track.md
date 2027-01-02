@@ -17,4 +17,8 @@ A small change or fix that fits in one focused change. The lightest flow.
 - No task definition file is required; the PR/MR is the record.
 - Every new task still follows
   [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
+- The document gates in
+  [SDLC flows → Gates](README.md#gates-when-each-document-is-required) still
+  apply: if the change turns out to need a PRD or ADR, escalate to the
+  [task](task.md) flow and record the decision.
 - If the change grows beyond a small fix, escalate to the [task](task.md) flow.

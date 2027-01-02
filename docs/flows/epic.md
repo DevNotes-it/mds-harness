@@ -17,5 +17,11 @@ Large work, split into tasks.
 ## Gates
 
 - Implementation plan and task definitions required.
+- Resolve the document gates in
+  [SDLC flows → Gates](README.md#gates-when-each-document-is-required):
+  PRD before building an epic with product scope; ADRs for its
+  cross-cutting architecture/stack/policy decisions. A skipped document is
+  recorded in the epic's `decisions/` or summary as the developer's
+  decision.
 - The implementation plan on `main` is the source of truth; unblocked tasks can
   run in parallel worktrees.

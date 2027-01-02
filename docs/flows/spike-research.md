@@ -14,4 +14,9 @@ A time-boxed question. No delivery commitment.
 ## Gates
 
 - Findings doc required.
+- Resolve the document gates in
+  [SDLC flows → Gates](README.md#gates-when-each-document-is-required): a
+  spike requires an implementation plan (the map the follow-up tasks
+  execute against); a skipped document is recorded in the task definition
+  as the developer's decision.
 - A spike produces findings and follow-up tasks, not production code.

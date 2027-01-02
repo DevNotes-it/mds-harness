@@ -39,7 +39,8 @@ The Coordinator tags the type; the flow is chosen by size.
 | User stories | Feature work needs acceptance criteria. |
 
 A gate is a reminder, not a wall: the developer can skip a document, but the
-skip is recorded in the task definition as their decision.
+skip is recorded in the task definition as their decision. The flow files,
+`/mds-start-work`, and the Coordinator resolve this table when work starts.
 
 When a gate requires a document, the Coordinator resolves **where it lives**
 from the target repo's `docs` config (`config.yaml`). There is no global

@@ -113,10 +113,14 @@ definition. New tasks follow the single-source task-worktree rules in
 
 Start work.
 
-- Infers the flow from the description and the current workspace state (asks
-  1–2 questions only if unclear), tags the task type, and decides epic vs
-  task (or fast track / spike / hotfix); existing work points to
-  `/mds-resume-work`.
+- Infers the flow and task type from the description and the current
+  workspace state (asks 1–2 questions only if unclear); a bug fix is a
+  `bug` type inside the task or fast-track flow, not its own flow;
+  existing work points to `/mds-resume-work`.
+- Resolves the document gates in
+  [SDLC flows → Gates](flows/README.md#gates-when-each-document-is-required)
+  (PRD/ADR/PDR/user stories) and scaffolds them or records the
+  developer's skip.
 - Creates the matching worktree root and bare branch exactly as defined in
   [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees)
   (task) or [Epics](workspace-layout.md#epics) (epic), adding

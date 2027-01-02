@@ -33,6 +33,10 @@ each repo's `docs` config says — there is no global assumption.
   only when it is genuinely unclear.
 - Flows: fast track · task · epic · spike/research · hotfix (see `docs/flows/`).
 - Tag the task type: quick-fix · bug · feature · chore · refactor · docs · devops.
+- Resolve the document gates in `docs/flows/README.md` (task definition /
+  implementation plan / PRD / ADR / PDR / user stories / meeting notes)
+  after inferring the flow and type; a skipped document is recorded in the
+  task definition as the developer's decision.
 - The developer can name a flow instead, or skip steps. Record every skip in the
   task definition as the developer's decision.
 
