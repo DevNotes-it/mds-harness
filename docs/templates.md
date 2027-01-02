@@ -29,6 +29,11 @@ defined once in [Workspace layout → Task worktrees](workspace-layout.md#task-w
 | `agent-memory.md` | A role's session memory: findings, decisions, handoff. |
 | `handover.md` | Handing work to another session or person. |
 | `pr-description.md` | A pull / merge request description. |
+| `contribution.md` | A harness improvement contribution (`/mds-contribute`). |
+
+Both PR/MR templates ship with a `[BOT]` / `----` marker at the top: every
+body an agent writes on a PR/MR starts with that block, so reviewers can see
+it is agent-authored. Keep the marker.
 
 ## GitHub rulesets
 

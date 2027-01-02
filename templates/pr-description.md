@@ -1,3 +1,8 @@
+[BOT]
+----
+
+<!-- Keep the [BOT] / ---- marker: every agent-authored PR/MR body starts with it. -->
+
 # {{PR/MR title}}
 
 <!-- Title in Conventional Commits form: type(scope): subject. Keep it short. -->

@@ -48,7 +48,9 @@ that change.
    (`fix(<scope>): …` or `feat(<scope>): …`).
 7. **Push + PR/MR.** Push the branch to your fork and open a PR/MR against
    `source_repository`, using the contribution template
-   (`.mds-harness/templates/contribution.md`) for the description:
+   (`.mds-harness/templates/contribution.md`) for the description. The body
+   starts with the `[BOT]` / `----` marker block (the template carries it) so
+   reviewers can see the PR is agent-authored:
    - github: `gh pr create --repo <owner>/<repo> --head <you>:<branch> --title …
      --body …`
    - gitlab: `glab mr create --source-branch <branch> --target-branch <default>

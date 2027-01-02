@@ -24,6 +24,20 @@ skill as an operating procedure, not as permission to mutate a remote repository
 5. If context, credentials, permissions, or authority are insufficient, stop at
    the safe boundary and escalate as described below.
 
+## Bot marker
+
+Every comment or reply the agent posts on a PR/MR starts with the bot marker
+block so humans can see it is agent-authored:
+
+```text
+[BOT]
+----
+<content>
+```
+
+Keep the marker in every body the agent posts — thread replies, general notes,
+and escalations. Never post agent-authored comment text without it.
+
 ## 1. Load the task context
 
 - Identify the platform, repository, PR/MR, and task ID from the request and
@@ -73,7 +87,8 @@ preference, or human judgment is not automatically a remediation request.
 3. When the requested workflow authorizes commits, create a Conventional Commit
    and record its hash. Otherwise leave a reviewed, uncommitted diff.
 4. With explicit approval, reply in the thread with the change, verification
-   evidence, and commit reference (or clearly state why no commit exists).
+   evidence, and commit reference (or clearly state why no commit exists). The
+   reply body starts with the `[BOT]` / `----` marker (see Bot marker).
 5. Resolve the thread only after the requested action is complete and the reply
    accurately describes it. Verify the resulting thread state.
 6. If any required step is incomplete, leave the thread unresolved and report
@@ -95,7 +110,8 @@ preference, or human judgment is not automatically a remediation request.
 ## 6. Escalate for human review
 
 When information or authority is insufficient, reply with the specific missing
-information or decision needed. Mention `@<pr-author>` when the author is
+information or decision needed (the reply body starts with the `[BOT]` /
+`----` marker). Mention `@<pr-author>` when the author is
 available, and leave the thread unresolved. Do not assign, close, force-push,
 reset, or resolve automatically as a substitute for human review.
 

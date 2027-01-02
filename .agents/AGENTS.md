@@ -27,4 +27,5 @@ This file is the canonical project-level instruction source for projects install
 - When a command or step reports a conflict, preserve the existing file and report the conflict; never overwrite it silently.
 - Commit with intent: use Conventional Commits (`type(scope): subject`) so a changelog and a list of new/changed functionality can be generated from the commit messages. `feat` and `fix` drive the changelog; keep scopes meaningful.
 - When opening a PR/MR, ask whether to delete the source branch on merge. Record the answer in the task definition's index; when yes, merge with `gh pr merge --delete-branch` or `glab mr merge --remove-source-branch`.
+- Mark agent-authored PR/MR bodies and comments: every body or comment an agent writes on a PR/MR starts with `[BOT]` on the first line, `----` on the second, then the content. The PR/MR templates carry the marker; never post agent-authored text without it.
 - Keep docs current: when a feature or behavior changes, update its documentation in the same effort. Document only what exists — never document features that are not built yet.

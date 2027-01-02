@@ -45,8 +45,9 @@ release (the newest tag on `harness.source_repository`).
    idempotent: the materialized set is refreshed, conflicts are reported,
    nothing unmanaged is overwritten.
 7. Commit the change on a branch (`chore(mds-harness): update to <target>`),
-   open a PR/MR to the team repository's `main`, and ask the developer to merge.
-   After merge confirmation, fast-forward `main`. Never push to the upstream
-   source repository.
+   open a PR/MR to the team repository's `main` with a body from
+   `templates/pr-description.md` starting with the `[BOT]` / `----` marker
+   block, and ask the developer to merge. After merge confirmation,
+   fast-forward `main`. Never push to the upstream source repository.
 8. Report the version before → after, the conflict-check outcome, the backup
    location, the effective-set refresh, the verify result, and the PR/MR.
