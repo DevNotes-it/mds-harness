@@ -12,6 +12,7 @@ understand the workspace it creates.
 | [customization.md](customization.md) | Overriding harness defaults: precedence, where customizations live, self-improvement, and update conflict handling. |
 | [templates.md](templates.md) | The SDLC document, handover, and GitHub ruleset templates MDS Harness ships. |
 | [metrics.md](metrics.md) | Per-task LLM usage metrics: background capture, data format, triggers, and known gaps. |
+| [releases.md](releases.md) | Automated tags and GitHub releases driven by Conventional Commits. |
 | [flows/](flows/README.md) | The SDLC flows, gates, and where planning artifacts live. |
 
 Maintainer-only design docs (PRD, PDR, ADR, architecture) live in
