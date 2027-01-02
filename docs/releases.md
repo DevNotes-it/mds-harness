@@ -12,6 +12,7 @@ downstream repositories run planner tests only.
 - Pushes run the planner tests. Pushes to `main` then plan a release.
 - Pull requests run the planner tests only; they never create a release.
 - Manual dispatch runs the same process when the selected branch is `main`.
+- Stale reruns are skipped when the event commit no longer matches remote `main`.
 
 A release is created only when commits since the latest reachable `vX.Y.Z` tag
 contain a qualifying change. Merge commits are excluded from planning and notes.

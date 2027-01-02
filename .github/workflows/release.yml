@@ -41,12 +41,22 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check release is current
+        id: current
+        run: |
+          git fetch origin main
+          if [ "$GITHUB_SHA" = "$(git rev-parse origin/main)" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.x"
       - name: Plan release from Conventional Commits
         id: plan
+        if: steps.current.outputs.current == 'true'
         run: |
           python3 .github/scripts/release.py \
             --repo . \
@@ -54,7 +64,7 @@ jobs:
             --notes-file release-notes.md
           echo "tag=$(cat release-tag.txt)" >> "$GITHUB_OUTPUT"
       - name: Create tag and GitHub release
-        if: steps.plan.outputs.tag != ''
+        if: steps.current.outputs.current == 'true' && steps.plan.outputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
