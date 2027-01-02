@@ -31,9 +31,10 @@ defined once in [Workspace layout → Task worktrees](workspace-layout.md#task-w
 | `pr-description.md` | A pull / merge request description. |
 | `contribution.md` | A harness improvement contribution (`/mds-contribute`). |
 
-Both PR/MR templates ship with a `[BOT]` / `----` marker at the top: every
-body an agent writes on a PR/MR starts with that block, so reviewers can see
-it is agent-authored. Keep the marker.
+Both PR/MR templates ship with a `[BOT]` / `----` marker at the top: the
+harness agent's PR/MR descriptions and its comments/replies start with that
+block, so reviewers can see they are agent-authored. This marks the harness
+agent's own output only — not external review bots. Keep the marker.
 
 ## GitHub rulesets
 

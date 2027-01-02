@@ -1,7 +1,7 @@
 [BOT]
 ----
 
-<!-- Keep the [BOT] / ---- marker: every agent-authored PR/MR body starts with it. -->
+<!-- Keep the [BOT] / ---- marker: the harness agent's PR/MR bodies and comments start with it. -->
 
 # {{PR/MR title}}
 
