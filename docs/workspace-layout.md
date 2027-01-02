@@ -61,35 +61,65 @@ branch naming, artifact location, resolution order, repository indexing, and
 lifecycle safety rules. ADR 0004 records the decision; flows, commands, PRD,
 and metrics documentation link here instead of repeating the layout.
 
-For task `<ticket>-<slug>` in project `<project>`, use:
+For a task with id `<task-id>` in project `<project>`, use:
 
 ```text
-<project-root>/.worktrees/<project>/<ticket>-<slug>/
+<project-root>/.worktrees/<project>/<task-id>/
   .mds-harness/       # team harness repository worktree
   <repo>/             # project repository worktree, added as needed
 ```
+
+`<task-id>` is the bare `<ticket>-<slug>` for a standalone task, or
+`<epic-slug>-<local-task-slug>` for a task that belongs to an epic (see
+Task slugs below).
 
 Every new task gets a `.mds-harness` worktree because its task definition and
 planning artifacts live there. A project repository gets a worktree when it
 enters the task's scope; the number of project worktrees is not fixed in
 advance.
 
+### Task slugs
+
+A task that belongs to an epic uses the id `<epic-slug>-<local-task-slug>`:
+
+- `<epic-slug>` is the epic's own id (the epic directory name).
+- `<local-task-slug>` is the task-specific **suffix** in lowercase kebab —
+  never an existing full task id.
+- If the suffix already starts with `<epic-slug>-`, the full id is the
+  suffix itself; the epic prefix is never repeated.
+
+Example — epic `hermes-multi-project` with local task
+`d0-architecture-decision`:
+
+```text
+hermes-multi-project-d0-architecture-decision
+```
+
+Standalone tasks keep the existing bare `<ticket>-<slug>` normalization;
+a fast-track change belongs to no epic and always uses the bare form.
+
+The full task id is used unchanged as the task-root directory name, the
+branch name in every repository, and the `sdlc/` task directory name.
+Nothing parses the id into ticket and slug parts. Existing task ids,
+branches, and worktrees are never renamed or migrated automatically; both
+forms resolve identically (see Legacy tasks below and ADR 0006).
+
 ### Branches
 
-The branch name in every repository is the bare `<ticket>-<slug>`. It does not
-have a `task/`, `feat/`, `docs/`, or `fix/` prefix. Existing prefixed branches
-are not renamed by this convention.
+The branch name in every repository is the bare task id (see Task slugs
+above). It does not have a `task/`, `feat/`, `docs/`, or `fix/` prefix.
+Existing prefixed branches are not renamed by this convention.
 
 ### Task artifacts
 
 For new tasks, canonical artifacts live at:
 
 ```text
-.worktrees/<project>/<ticket>-<slug>/.mds-harness/
+.worktrees/<project>/<task-id>/.mds-harness/
   sdlc/<project-id>/
-    tasks/<ticket>-<slug>/
-    epics/<ticket>-<slug>/
-    spikes/<ticket>-<slug>/
+    tasks/<task-id>/
+    epics/<task-id>/
+    spikes/<task-id>/
 ```
 
 Task metrics belong in the task's `metrics.jsonl` and rendered `metrics.md`
@@ -133,5 +163,9 @@ verified.
 
 Existing tasks and prefixed branches remain supported. Shared
 `.mds-harness/sdlc/` remains a fallback for tasks created before this
-convention. Migration, branch renaming, artifact copying, and shared-artifact
-removal require separate explicit approval and are never automatic.
+convention. Tasks created before the task slug convention keep their
+existing bare ids; the resolver treats bare and `<epic-slug>-<local-task-slug>`
+ids identically. Migrating any existing task to an epic-prefixed id is a
+separate explicit decision. Migration, branch renaming, artifact copying,
+and shared-artifact removal require separate explicit approval and are
+never automatic.
