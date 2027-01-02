@@ -60,9 +60,8 @@ rendering, so a suppressed trailing event cannot strand the task's last usage.
   order, and workspace derivation defined in
   [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
   A cwd outside a task worktree is not captured. A task id is always a
-  single task-root directory segment, so an epic-prefixed
-  `<epic-slug>-<local-task-slug>` id (see
-  [Workspace layout → Task slugs](workspace-layout.md#task-slugs)) resolves
+  single task-root directory segment, so any id composed per
+  [Workspace layout → Task slugs](workspace-layout.md#task-slugs) resolves
   and attributes exactly like a bare id.
 
 ## How token usage is retrieved per ADE

@@ -11,10 +11,9 @@ Start work on a ticket. Act as the Coordinator (`.mds-harness/.agents/agents/coo
 2. Read the flows (`.mds-harness/docs/flows/README.md`), the memory contract (`.mds-harness/docs/flows/memory.md`), and the single-source worktree rules (`.mds-harness/docs/workspace-layout.md#task-worktrees`).
 3. Infer the flow from the description (ask at most 1–2 questions if unclear); tag the task type. Record any skip the developer declares in the task definition.
 4. Resolve the project and every target repository from the config; pick `gh` or `glab` from each repository's `platform`.
-5. Normalize to `<ticket>-<slug>` (lowercase kebab). When the task belongs
-   to an epic, compose `<epic-slug>-<local-task-slug>` per
-   `.mds-harness/docs/workspace-layout.md#task-slugs`; never repeat the
-   epic prefix.
+5. Normalize the task id per
+   `.mds-harness/docs/workspace-layout.md#task-slugs` (single source of
+   truth).
 6. Create the task root, team harness worktree, and bare branch exactly as defined in `.mds-harness/docs/workspace-layout.md#task-worktrees`.
 7. Scaffold the artifacts under that harness worktree's `sdlc/<project-id>/`, following the memory contract (one owner per file).
 8. Add each project-repository worktree under the task root on demand, using the same bare branch name.

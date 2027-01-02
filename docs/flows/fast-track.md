@@ -4,9 +4,8 @@ A small change or fix that fits in one focused change. The lightest flow.
 
 ## Steps
 
-1. Normalize the change to `<ticket>-<slug>` (lowercase kebab). A
-   fast-track change belongs to no epic, so the bare form always applies
-   (see [Workspace layout → Task slugs](../workspace-layout.md#task-slugs)).
+1. Normalize the change to a task id per
+   [Workspace layout → Task slugs](../workspace-layout.md#task-slugs).
 2. Create the task root, team harness worktree, and aligned bare branches as
    defined in [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
 3. Implement the change in the relevant project-repository worktree.

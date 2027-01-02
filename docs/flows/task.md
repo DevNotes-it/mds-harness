@@ -4,10 +4,8 @@ A standard unit of work.
 
 ## Steps
 
-1. Normalize the task to `<ticket>-<slug>` (lowercase kebab). A task that
-   belongs to an epic composes `<epic-slug>-<local-task-slug>` per
-   [Workspace layout → Task slugs](../workspace-layout.md#task-slugs); the
-   epic prefix is never repeated.
+1. Normalize the task id per
+   [Workspace layout → Task slugs](../workspace-layout.md#task-slugs).
 2. Create the task root, team harness worktree, and bare branch as defined in
    [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
 3. Scaffold the task definition and, when needed, implementation plan in that

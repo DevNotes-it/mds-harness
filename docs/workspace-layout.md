@@ -57,9 +57,10 @@ files it added.
 ## Task worktrees
 
 This section is the single source of truth for per-task worktree layout,
-branch naming, artifact location, resolution order, repository indexing, and
-lifecycle safety rules. ADR 0004 records the decision; flows, commands, PRD,
-and metrics documentation link here instead of repeating the layout.
+task id and slug naming, branch naming, artifact location, resolution
+order, repository indexing, and lifecycle safety rules. ADRs 0004 and 0006
+record the decisions; flows, commands, agents, PRD, and metrics
+documentation link here instead of repeating the rules.
 
 For a task with id `<task-id>` in project `<project>`, use:
 
@@ -80,7 +81,8 @@ advance.
 
 ### Task slugs
 
-A task that belongs to an epic uses the id `<epic-slug>-<local-task-slug>`:
+Task ids are normalized to lowercase kebab. A task that belongs to an epic
+uses the id `<epic-slug>-<local-task-slug>`:
 
 - `<epic-slug>` is the epic's own id (the epic directory name).
 - `<local-task-slug>` is the task-specific **suffix** in lowercase kebab —
@@ -153,6 +155,12 @@ verified.
 
 ### Lifecycle and safety
 
+- `/mds-start-work` creates the task root, worktrees, and branches; every
+  unit of work starts there.
+- The workspace's original repository checkouts — the shared `.mds-harness/`
+  and each registered repository directory — are never modified directly for
+  task work. Changes are made only in the task's worktrees on the task
+  branch.
 - Task artifacts are created before implementation code.
 - Project worktrees are added on demand with the same bare branch name.
 - Push, PR/MR creation, merge, branch deletion, and worktree cleanup require

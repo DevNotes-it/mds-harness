@@ -47,7 +47,7 @@ and escalations. Never post agent-authored comment text without it.
   may exist only on the task branch in the team harness repository's PR; do not
   assume they are on `main` or in the shared checkout. Use the task's
   `.mds-harness` worktree or the checked-out team harness PR branch at
-  `sdlc/<project-id>/tasks/<ticket>-<slug>/`, and record the PR/branch used.
+  `sdlc/<project-id>/tasks/<task-id>/`, and record the PR/branch used.
 - Inspect the actual diff and relevant source, tests, and documentation. Do not
   infer task intent from a comment alone.
 - Record missing context explicitly. If it is needed to judge the comment, use
