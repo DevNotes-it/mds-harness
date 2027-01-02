@@ -29,6 +29,18 @@ class ReleasePlannerTests(unittest.TestCase):
         self.assertIn("remove the old API\n  migrate to /v2", notes)
         self.assertNotIn("Signed-off-by", notes)
 
+    def test_footer_separators_preserve_urls_and_hash_metadata(self):
+        item = commit(
+            "feat: add API",
+            "BREAKING CHANGE: remove the old API; see https://example.com/migration\n"
+            "migrate to /v2\nRefs #123",
+        )
+        item["hash"] = "abc1234"
+        notes = release.changelog.render_markdown(release.group_for_release([item]))
+        self.assertIn("https://example.com/migration", notes)
+        self.assertIn("migrate to /v2", notes)
+        self.assertNotIn("Refs #123", notes)
+
     def test_feature_requires_minor(self):
         commits = [commit("fix: correct bug"), commit("feat(api): add endpoint")]
         self.assertEqual(release.bump_for(commits), "minor")

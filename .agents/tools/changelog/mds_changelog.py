@@ -29,7 +29,9 @@ COMMIT_RE = re.compile(
     r":\s*(?P<subject>.+)$"
 )
 BREAKING_FOOTER_RE = re.compile(
-    r"^BREAKING[ -]CHANGE:[ \t]*(?P<description>.*?)(?=^[A-Za-z][A-Za-z0-9-]*:|\Z)",
+    r"^BREAKING[ -]CHANGE:[ \t]*(?P<description>.*?)"
+    r"(?=^[A-Za-z][A-Za-z0-9-]*:(?:[ \t]|$)|"
+    r"^[A-Za-z][A-Za-z0-9-]*[ \t]+#|\Z)",
     re.MULTILINE | re.DOTALL,
 )
 
