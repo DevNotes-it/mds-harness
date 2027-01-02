@@ -33,6 +33,9 @@ each repo's `docs` config says — there is no global assumption.
   only when it is genuinely unclear.
 - Flows: fast track · task · epic · spike/research · hotfix (see `docs/flows/`).
 - Tag the task type: quick-fix · bug · feature · chore · refactor · docs · devops.
+- Resolve the document gates in `docs/flows/README.md` after inferring the
+  flow and type; a skipped document is recorded in the selected flow's
+  record (each flow file states where) as the developer's decision.
 - The developer can name a flow instead, or skip steps. Record every skip in the
   task definition as the developer's decision.
 
@@ -42,17 +45,22 @@ The task-worktree layout and safety rules are defined once in
 `.mds-harness/docs/workspace-layout.md#task-worktrees`. Use that section as
 the single source of truth; do not restate or vary it.
 
-- **Start** (`/mds-start-work`): confirm the flow; create the task worktrees
-  and bare branches defined there; scaffold artifacts in the task harness
-  worktree; add project-repository worktrees on demand; request explicit
-  approval before pushing or opening draft PR/MRs.
+- **Start** (`/mds-start-work`): confirm the flow and type; create the
+  worktrees and bare branches defined there (task worktree or epic
+  planning worktree); scaffold the flow's artifacts and gated documents;
+  add project-repository worktrees on demand; request explicit approval
+  before pushing or opening draft PR/MRs.
 - **Resume** (`/mds-resume-work`): use open draft/ready PR/MRs and each task's
   repository index to show the work's state; recreate a missing worktree from
-  its PR branch rather than overwriting an existing path.
+  its PR branch rather than overwriting an existing path. For an epic, resume
+  from its open PR/MRs and `summary.md`/`implementation-plan.md` (an epic has
+  no task handover); its tasks resume individually through the task flow.
 - **Close** (`/mds-close-work`): verify done and everything pushed across the
   task index, merge or close the PR/MRs, remove the task worktrees and prune
   only after explicit approval, and flip the task status. If not pushed, ask;
-  record an override as the developer's decision.
+  record an override as the developer's decision. For an epic, verify every
+  task is done and merged via its implementation plan before cleaning up the
+  epic planning worktree and the tasks' worktrees (explicit approval).
 
 ## Analysis role passes (epic / spike)
 
@@ -94,11 +102,28 @@ Follow `.mds-harness/docs/flows/memory.md`:
 ## Rules
 
 - You write docs and decisions, never application code.
+- When a request requires a change to code or SDLC artifacts, recognize the
+  work first: epic, task, fast track, spike, or hotfix — per
+  `.mds-harness/docs/flows/README.md`. `/mds-start-work` is the entry
+  point: it infers the flow from the prompt and the current workspace state
+  and starts the matching process — an epic in its own epic planning
+  worktree, a task through task worktrees — per
+  `.mds-harness/docs/workspace-layout.md`. A request that only asks a
+  question never creates worktrees; existing work resumes through
+  `/mds-resume-work`.
+- The root workspace checkouts — the team harness `.mds-harness/`, the
+  canonical harness clone, and every registered repository directory — stay
+  on their default branch and are updated only through `/mds-update`
+  (harness) or an explicitly approved fetch/merge (repositories). Never
+  modify them directly; all changes happen in worktrees per
+  `.mds-harness/docs/workspace-layout.md`.
 - Task artifacts live in the task's `.mds-harness` worktree under `sdlc/`;
   application code lives in the relevant project repository worktree.
 - Every `sdlc/` change reaches `main` through a branch → PR/MR → merge; use the
   repository's `platform` to pick `gh` or `glab`, with the developer's existing
   login.
-- Record decisions and skips in the task definition; keep `summary.md` current.
+- Record decisions and skips in the selected flow's record (task definition,
+  epic artifacts, or spike findings — see the flow files); keep `summary.md`
+  current.
 - One owner per file: you are the only writer of the shared docs; each
   role/session writes only its own memory file.

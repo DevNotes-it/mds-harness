@@ -111,17 +111,25 @@ definition. New tasks follow the single-source task-worktree rules in
 
 ### `/mds-start-work [ticket] [description]`
 
-Start work on a ticket.
+Start work.
 
-- Infers the flow from the description (asks 1–2 questions only if unclear) and
-  tags the task type.
-- Creates the task root, team harness worktree, and project-repository
-  worktrees on demand exactly as defined in
+- Infers the flow and task type from the description and the current
+  workspace state (asks 1–2 questions only if unclear); a bug fix is a
+  `bug` type inside the task or fast-track flow, not its own flow;
+  existing work points to `/mds-resume-work`.
+- Resolves the document gates in
+  [SDLC flows → Gates](flows/README.md#gates-when-each-document-is-required)
+  and scaffolds them or records the developer's skip.
+- Creates the matching worktree root and bare branch exactly as defined in
+  [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees)
+  (task) or [Epics](workspace-layout.md#epics) (epic), adding
+  project-repository worktrees on demand.
+- Scaffolds the flow's artifacts in the harness worktree at the locations
+  defined in
   [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
-- Scaffolds artifacts in the task harness worktree under `sdlc/<project-id>/`.
 - Requests explicit approval before pushing or opening draft PR/MRs (bodies
-  start with the `[BOT]` marker block), then
-  records the repository and PR/MR index in the task definition.
+  start with the `[BOT]` marker block), then records the repository and
+  PR/MR index.
 
 ### `/mds-resume-work [ticket]`
 

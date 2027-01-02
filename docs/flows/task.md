@@ -4,7 +4,8 @@ A standard unit of work.
 
 ## Steps
 
-1. Normalize the task to `<ticket>-<slug>` (lowercase kebab).
+1. Normalize the task id per
+   [Workspace layout → Task slugs](../workspace-layout.md#task-slugs).
 2. Create the task root, team harness worktree, and bare branch as defined in
    [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
 3. Scaffold the task definition and, when needed, implementation plan in that
@@ -22,6 +23,13 @@ A standard unit of work.
 ## Gates
 
 - Task definition required before code.
+- Resolve the document gates in
+  [SDLC flows → Gates](README.md#gates-when-each-document-is-required)
+  before code and tag the task type per
+  [SDLC flows → Task types](README.md#task-types-metadata-not-flows); a
+  `bug`-typed task runs the type's extra steps (reproduce → isolate root
+  cause → regression test) before the fix. A skipped document is recorded
+  in the task definition as the developer's decision.
 - Follow the branch and layout rules in
   [Workspace layout → Task worktrees](../workspace-layout.md#task-worktrees).
 - Push, PR/MR creation, and worktree cleanup require explicit approval.
