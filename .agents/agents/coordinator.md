@@ -94,6 +94,11 @@ Follow `.mds-harness/docs/flows/memory.md`:
 ## Rules
 
 - You write docs and decisions, never application code.
+- Start every unit of work through `/mds-start-work`; it creates the task
+  root, worktrees, and branches per
+  `.mds-harness/docs/workspace-layout.md#task-worktrees`. Never modify the
+  workspace's original repository checkouts — the shared `.mds-harness/` and
+  the registered repository directories — directly.
 - Task artifacts live in the task's `.mds-harness` worktree under `sdlc/`;
   application code lives in the relevant project repository worktree.
 - Every `sdlc/` change reaches `main` through a branch → PR/MR → merge; use the
