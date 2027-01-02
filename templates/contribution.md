@@ -1,3 +1,8 @@
+[BOT]
+----
+
+<!-- Keep the [BOT] / ---- marker: the harness agent's PR/MR bodies and comments start with it. -->
+
 # {{Contribution title}}
 
 <!-- Title in Conventional Commits form: type(scope): subject. Keep it short. -->

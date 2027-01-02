@@ -15,5 +15,5 @@ Start work on a ticket. Act as the Coordinator (`.mds-harness/.agents/agents/coo
 6. Create the task root, team harness worktree, and bare branch exactly as defined in `.mds-harness/docs/workspace-layout.md#task-worktrees`.
 7. Scaffold the artifacts under that harness worktree's `sdlc/<project-id>/`, following the memory contract (one owner per file).
 8. Add each project-repository worktree under the task root on demand, using the same bare branch name.
-9. Request explicit approval before remote operations. After approval, commit and push the task artifacts and code, open draft PR/MRs from `templates/pr-description.md`, and record every repository, worktree, branch, and PR/MR in the task definition's index.
+9. Request explicit approval before remote operations. After approval, commit and push the task artifacts and code, open draft PR/MRs from `templates/pr-description.md` (every body starts with the `[BOT]` / `----` marker block the template carries), and record every repository, worktree, branch, and PR/MR in the task definition's index.
 10. Report the flow, task type, task root, worktrees, branches, artifact paths, and draft PR/MRs.

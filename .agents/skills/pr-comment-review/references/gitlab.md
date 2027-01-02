@@ -44,6 +44,9 @@ These are remote mutations and require explicit approval:
 - Add a general MR note when needed:
   `POST /projects/:id/merge_requests/:iid/notes` with `body`.
 
+Every `body` the agent posts must start with the `[BOT]` / `----` marker block
+(see the main skill's Bot marker section).
+
 Inspect the response and verify the discussion or note afterward. Permissions,
 GitLab versions, and resolution capabilities vary; if the API cannot perform or
 verify the operation, leave the thread unresolved and report the limitation.

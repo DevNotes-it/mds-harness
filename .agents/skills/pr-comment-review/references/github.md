@@ -58,6 +58,9 @@ These are remote mutations and require explicit approval:
 - Resolve: `resolveReviewThread`, with `threadId` in its input.
 - Reopen: `unresolveReviewThread`, with `threadId` in its input.
 
+Every `body` the agent posts must start with the `[BOT]` / `----` marker block
+(see the main skill's Bot marker section).
+
 Use the GraphQL API through the available authenticated client. Inspect the
 response for errors and verify the new comment and `isResolved` state with a
 follow-up read. Do not assume that a mutation request succeeded. Permissions

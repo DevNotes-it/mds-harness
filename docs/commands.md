@@ -15,7 +15,8 @@ Move `.mds-harness` to a new release via the manifest-driven update tool
   `harness.version` / `previous_version` / `updated`, and verifies. Team data
   (`config.yaml`, `sdlc/`, `customizations/`, `repos-data/`) is never touched.
 - Re-runs the install steps (idempotent), then commits on a branch and opens a
-  PR/MR to your team repo — never upstream.
+  PR/MR to your team repo (body starts with the `[BOT]` marker block) — never
+  upstream.
 
 ## `/mds-sync`
 
@@ -96,7 +97,8 @@ Contribute an improvement to the MDS Harness upstream
   the change on a `contribute/<name>` branch and commits with Conventional
   Commits.
 - Opens the PR/MR against the upstream with the contribution template
-  (`templates/contribution.md`). Never pushes to the team repo or the upstream
+  (`templates/contribution.md`); the body starts with the `[BOT]` marker
+  block. Never pushes to the team repo or the upstream
   directly; never modifies the installed `.mds-harness/`.
 - Serves the self-improvement "contribute upstream" path.
 
@@ -117,7 +119,8 @@ Start work on a ticket.
   worktrees on demand exactly as defined in
   [Workspace layout → Task worktrees](workspace-layout.md#task-worktrees).
 - Scaffolds artifacts in the task harness worktree under `sdlc/<project-id>/`.
-- Requests explicit approval before pushing or opening draft PR/MRs, then
+- Requests explicit approval before pushing or opening draft PR/MRs (bodies
+  start with the `[BOT]` marker block), then
   records the repository and PR/MR index in the task definition.
 
 ### `/mds-resume-work [ticket]`
