@@ -20,6 +20,7 @@ This file is the canonical project-level instruction source for projects install
 ## Working rules
 
 - Keep responses scannable: lead with the direct answer or status, use short headings and concise bullets, and state caveats, blockers and the next action clearly.
+- End every reply with next steps: when work or an answer is finished, append a short "Next steps" list. If unsure what to do next, suggest 2–3 concrete options plus a custom option where the developer defines the action.
 - Respect repository boundaries: changes and documents belong in the repository they concern, registered in `.mds-harness/config.yaml`. Cross-repository artifacts belong under `.mds-harness/artifacts/` when that folder exists.
 - Protect the harness: treat `.mds-harness/` as internal MDS Harness documentation and tooling. Do not modify it during project work unless the developer explicitly asks to improve or update MDS Harness.
 - Ask before destructive actions: never delete, move or rename files, folders or repositories, change remotes, or push, without the developer's explicit approval.
