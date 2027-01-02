@@ -1,0 +1,64 @@
+name: release
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Compile release planner
+        run: python3 -m compileall -q .github/scripts .agents/tools/changelog
+      - name: Run release planner tests
+        run: python3 .github/scripts/release_test.py
+
+  release:
+    needs: test
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Plan release from Conventional Commits
+        id: plan
+        run: |
+          python3 .github/scripts/release.py \
+            --repo . \
+            --tag-file release-tag.txt \
+            --notes-file release-notes.md
+          echo "tag=$(cat release-tag.txt)" >> "$GITHUB_OUTPUT"
+      - name: Create tag and GitHub release
+        if: steps.plan.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="$(cat release-tag.txt)"
+          gh release create "$tag" \
+            --target "$GITHUB_SHA" \
+            --title "$tag" \
+            --notes-file release-notes.md
