@@ -1,7 +1,11 @@
 # Releases
 
 MDS Harness uses GitHub Actions to create releases from Conventional Commits.
-The workflow is `.github/workflows/release.yml`.
+The workflow is `.github/workflows/release.yml`. This is repository-local CI for
+MDS Harness itself; `.github/` is explicitly excluded from update-manifest
+managed paths so updates do not sync it into forked or team repositories.
+Publishing is restricted to the canonical `DevNotes-it/mds-harness` repository;
+downstream repositories run planner tests only.
 
 ## When it runs
 
@@ -30,7 +34,8 @@ The planner reuses `.agents/tools/changelog/mds_changelog.py`. Notes are grouped
 into Breaking Changes, Features, Bug Fixes, Maintenance, Documentation, and
 Other. Commits are listed with their short hashes. Non-conventional commits
 remain visible under Other and do not affect the version bump, even when they
-contain a `BREAKING CHANGE` footer.
+contain a `BREAKING CHANGE` footer. Breaking-change footer descriptions are
+included with their commit entries so migration instructions are preserved.
 
 The workflow creates the tag at the pushed commit and creates the GitHub release
 with those notes. If no release is planned, the release step is skipped.

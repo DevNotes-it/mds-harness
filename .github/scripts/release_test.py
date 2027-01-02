@@ -18,6 +18,17 @@ class ReleasePlannerTests(unittest.TestCase):
         commits = [commit("feat: add API", "BREAKING CHANGE: old API removed")]
         self.assertEqual(release.bump_for(commits), "major")
 
+    def test_breaking_footer_is_included_in_notes(self):
+        item = commit(
+            "feat: add API",
+            "BREAKING CHANGE: remove the old API\nmigrate to /v2\nSigned-off-by: Test User",
+        )
+        item["hash"] = "abc1234"
+        notes = release.changelog.render_markdown(release.group_for_release([item]))
+        self.assertIn("## Breaking Changes", notes)
+        self.assertIn("remove the old API\n  migrate to /v2", notes)
+        self.assertNotIn("Signed-off-by", notes)
+
     def test_feature_requires_minor(self):
         commits = [commit("fix: correct bug"), commit("feat(api): add endpoint")]
         self.assertEqual(release.bump_for(commits), "minor")

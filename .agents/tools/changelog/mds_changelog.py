@@ -28,7 +28,10 @@ COMMIT_RE = re.compile(
     r"(?P<breaking>!)?"
     r":\s*(?P<subject>.+)$"
 )
-BREAKING_FOOTER_RE = re.compile(r"^BREAKING[ -]CHANGE:", re.MULTILINE)
+BREAKING_FOOTER_RE = re.compile(
+    r"^BREAKING[ -]CHANGE:[ \t]*(?P<description>.*?)(?=^[A-Za-z][A-Za-z0-9-]*:|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
 
 BREAKING = "Breaking Changes"
 OTHER = "Other"
@@ -51,20 +54,26 @@ def git(repo, *args):
 
 def parse_commit(subject, body):
     subject = subject.strip()
-    breaking = bool(BREAKING_FOOTER_RE.search(body or ""))
+    footer_match = BREAKING_FOOTER_RE.search(body or "")
+    breaking = footer_match is not None
+    footer = footer_match.group("description").strip() if footer_match else ""
     match = COMMIT_RE.match(subject)
     if match:
-        return {
+        commit = {
             "type": match.group("type").lower(),
             "scope": match.group("scope") or "",
             "subject": match.group("subject").strip(),
             "breaking": breaking or bool(match.group("breaking")),
             "conventional": True,
         }
-    return {
-        "type": "", "scope": "", "subject": subject,
-        "breaking": breaking, "conventional": False,
-    }
+    else:
+        commit = {
+            "type": "", "scope": "", "subject": subject,
+            "breaking": breaking, "conventional": False,
+        }
+    if footer:
+        commit["breaking_change"] = footer
+    return commit
 
 
 def section_for(commit):
@@ -118,7 +127,11 @@ def render_markdown(grouped):
         lines.append("")
         for c in commits:
             scope = f"**{c['scope']}:** " if c["scope"] else ""
-            lines.append(f"- {scope}{c['subject']} (`{c['hash']}`)")
+            entry = f"- {scope}{c['subject']} (`{c['hash']}`)"
+            if c["breaking"] and c.get("breaking_change"):
+                footer = c["breaking_change"].replace("\n", "\n  ")
+                entry += f" — {footer}"
+            lines.append(entry)
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 

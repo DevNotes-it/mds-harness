@@ -15,7 +15,6 @@
 
 managed_paths:
   - .agents/                       # agent definitions, commands, skills, tools
-  - .github/                       # CI workflows and release automation
   - install/                       # installation steps
   - docs/                          # user documentation (incl. docs/design/, unlinked)
   - templates/                     # SDLC document templates
@@ -28,6 +27,7 @@ managed_paths:
   - .gitignore
 
 excluded_paths:
+  - .github/                       # repository-local CI; never synced by updates
   - config.yaml                    # team configuration (committed to the team repo)
   - sdlc/                          # planning artifacts (task defs, plans, summaries)
   - customizations/                # project-wide customizations (team data)

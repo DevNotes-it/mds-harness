@@ -28,9 +28,10 @@ jobs:
       - name: Run release planner tests
         run: python3 .github/scripts/release_test.py
 
+  # Publishing is canonical-upstream-only; downstream installations run tests only.
   release:
     needs: test
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ github.repository == 'DevNotes-it/mds-harness' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
