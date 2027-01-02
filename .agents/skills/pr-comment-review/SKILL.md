@@ -1,6 +1,6 @@
 ---
 name: pr-comment-review
-description: "Review pull-request comments in task context, safely remediate valid feedback, resolve or reopen threads, and escalate ambiguous requests for human review."
+description: "Review pull-request comments in task context, run a generic pre-push quality gate, safely remediate valid feedback, resolve or reopen threads, and escalate ambiguous requests for human review."
 ---
 
 # PR comment review and resolution
@@ -23,6 +23,24 @@ skill as an operating procedure, not as permission to mutate a remote repository
    merge or close a PR/MR, or change unrelated files to make a comment go away.
 5. If context, credentials, permissions, or authority are insufficient, stop at
    the safe boundary and escalate as described below.
+
+## Pre-push quality gate
+
+Before any push or PR/MR update, perform this local review even when there are
+no reviewer comments. Apply it generically to any repository; do not assume a
+particular release process, directory layout, or platform.
+
+1. Inspect the complete diff and relevant source, tests, and documentation.
+   Look for unintended downstream effects, first-run or migration behavior, and
+   changes to configuration, permissions, or managed versus preserved paths.
+2. Exercise boundary cases in parsers, formatters, and other transformations.
+   Check delimiter collisions, URLs, metadata, multiline content, and missing or
+   malformed input. Add focused regression tests for valid review findings.
+3. Run the focused tests and relevant static or integration checks. Record the
+   commands and observed results; do not push while a required check is failing
+   or has not been run.
+4. Re-check review threads after pushing. Address new feedback through the
+   workflows below and obtain the required approval before each remote mutation.
 
 ## 1. Load the task context
 
