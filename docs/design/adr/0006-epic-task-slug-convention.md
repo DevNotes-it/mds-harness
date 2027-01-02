@@ -36,21 +36,19 @@ section rather than duplicate it.
 
 Key decision points:
 
-- A task that belongs to an epic uses the id
-  `<epic-slug>-<local-task-slug>`, where `<epic-slug>` is the epic's own
-  id and `<local-task-slug>` is the task-specific **suffix** in lowercase
-  kebab — never an existing full task id.
-- If the suffix already starts with `<epic-slug>-`, the full id is the
-  suffix itself; the epic prefix is never repeated.
-- Standalone tasks keep the existing bare `<ticket>-<slug>` normalization;
-  a fast-track change belongs to no epic and always uses the bare form.
+- The composition rule itself (epic vs standalone ids, the suffix
+  definition, and the repeat guard) lives only in
+  [Workspace layout → Task slugs](../../workspace-layout.md#task-slugs);
+  this ADR does not restate it.
 - Every repository involved uses the full task id as its bare branch name,
-  per ADR 0004.
+  per ADR 0004; ADR 0004 is otherwise unmodified.
 - Existing task ids, branches, and worktrees are never renamed, moved, or
-  migrated automatically; the metrics resolver supports both forms because
-  a task id is always a single task-root directory segment.
+  migrated automatically; the metrics resolver supports both id forms
+  because a task id is always a single task-root directory segment.
 - Migrating any existing task is a separate explicit, non-destructive
   decision.
+- Installing the convention into installed workspaces happens through
+  `/mds-update` after merge + release, as a separate approved step.
 
 ## Options considered
 

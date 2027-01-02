@@ -6,8 +6,8 @@ flows; the `sdlc-flows` skill routes to these files.
 ## Pick a flow by size
 
 The Coordinator infers the flow from the request. The developer can name one
-instead, or skip steps — a skip is recorded in the task definition as the
-developer's decision.
+instead, or skip steps — a skip is recorded in the selected flow's record
+(each flow file states where) as the developer's decision.
 
 | Flow | Use it for | File |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ The Coordinator tags the type; the flow is chosen by size.
 
 | Document | Required when |
 | --- | --- |
-| Task definition | Every task and epic task — before code. |
+| Task definition | Every task, epic task, fast-track, and hotfix — before code. Fast-track and hotfix use a simplified record; the task directory is required for metrics attribution. |
 | Implementation plan | Every epic and spike — the map tasks execute against. |
 | PRD | A feature or epic with product scope — before building. |
 | ADR | A cross-cutting architecture / stack / policy decision. |
@@ -39,8 +39,9 @@ The Coordinator tags the type; the flow is chosen by size.
 | User stories | Feature work needs acceptance criteria. |
 
 A gate is a reminder, not a wall: the developer can skip a document, but the
-skip is recorded in the task definition as their decision. The flow files,
-`/mds-start-work`, and the Coordinator resolve this table when work starts.
+skip is recorded in the selected flow's record as their decision. The flow
+files, `/mds-start-work`, and the Coordinator resolve this table when work
+starts.
 
 When a gate requires a document, the Coordinator resolves **where it lives**
 from the target repo's `docs` config (`config.yaml`). There is no global

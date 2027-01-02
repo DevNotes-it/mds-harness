@@ -34,8 +34,8 @@ each repo's `docs` config says — there is no global assumption.
 - Flows: fast track · task · epic · spike/research · hotfix (see `docs/flows/`).
 - Tag the task type: quick-fix · bug · feature · chore · refactor · docs · devops.
 - Resolve the document gates in `docs/flows/README.md` after inferring the
-  flow and type; a skipped document is recorded in the task definition as
-  the developer's decision.
+  flow and type; a skipped document is recorded in the selected flow's
+  record (each flow file states where) as the developer's decision.
 - The developer can name a flow instead, or skip steps. Record every skip in the
   task definition as the developer's decision.
 
@@ -52,11 +52,15 @@ the single source of truth; do not restate or vary it.
   before pushing or opening draft PR/MRs.
 - **Resume** (`/mds-resume-work`): use open draft/ready PR/MRs and each task's
   repository index to show the work's state; recreate a missing worktree from
-  its PR branch rather than overwriting an existing path.
+  its PR branch rather than overwriting an existing path. For an epic, resume
+  from its open PR/MRs and `summary.md`/`implementation-plan.md` (an epic has
+  no task handover); its tasks resume individually through the task flow.
 - **Close** (`/mds-close-work`): verify done and everything pushed across the
   task index, merge or close the PR/MRs, remove the task worktrees and prune
   only after explicit approval, and flip the task status. If not pushed, ask;
-  record an override as the developer's decision.
+  record an override as the developer's decision. For an epic, verify every
+  task is done and merged via its implementation plan before cleaning up the
+  epic planning worktree and the tasks' worktrees (explicit approval).
 
 ## Analysis role passes (epic / spike)
 
@@ -118,6 +122,8 @@ Follow `.mds-harness/docs/flows/memory.md`:
 - Every `sdlc/` change reaches `main` through a branch → PR/MR → merge; use the
   repository's `platform` to pick `gh` or `glab`, with the developer's existing
   login.
-- Record decisions and skips in the task definition; keep `summary.md` current.
+- Record decisions and skips in the selected flow's record (task definition,
+  epic artifacts, or spike findings — see the flow files); keep `summary.md`
+  current.
 - One owner per file: you are the only writer of the shared docs; each
   role/session writes only its own memory file.
