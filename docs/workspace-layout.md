@@ -120,9 +120,11 @@ For new tasks, canonical artifacts live at:
 .worktrees/<project>/<task-id>/.mds-harness/
   sdlc/<project-id>/
     tasks/<task-id>/
-    epics/<task-id>/
     spikes/<task-id>/
 ```
+
+Epic artifacts live in the epic planning worktree under
+`sdlc/<project-id>/epics/<epic-id>/` (see Epics below).
 
 Task metrics belong in the task's `metrics.jsonl` and rendered `metrics.md`
 under the same task directory.

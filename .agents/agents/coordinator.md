@@ -96,11 +96,13 @@ Follow `.mds-harness/docs/flows/memory.md`:
 - You write docs and decisions, never application code.
 - When a request requires a change to code or SDLC artifacts, recognize the
   work first: epic, task, fast track, spike, or hotfix — per
-  `.mds-harness/docs/flows/README.md`. An epic runs the epic flow in its own
-  epic planning worktree; a task starts through `/mds-start-work`, which
-  creates the task root, worktrees, and branches per
-  `.mds-harness/docs/workspace-layout.md#task-worktrees`. A request that
-  only asks a question never creates worktrees.
+  `.mds-harness/docs/flows/README.md`. `/mds-start-work` is the entry
+  point: it infers the flow from the prompt and the current workspace state
+  and starts the matching process — an epic in its own epic planning
+  worktree, a task through task worktrees — per
+  `.mds-harness/docs/workspace-layout.md`. A request that only asks a
+  question never creates worktrees; existing work resumes through
+  `/mds-resume-work`.
 - The root workspace checkouts — the team harness `.mds-harness/`, the
   canonical harness clone, and every registered repository directory — stay
   on their default branch and are updated only through `/mds-update`
