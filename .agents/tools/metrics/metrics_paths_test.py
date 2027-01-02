@@ -92,6 +92,67 @@ class MetricsPathsTest(MetricsTestBase):
 
         self.assertEqual(context["task_dir"], repo_local)
 
+    def test_resolve_task_context_with_epic_prefixed_slug(self):
+        workspace = (self.tmp / "epic-prefixed-context").resolve()
+        task_id = "hermes-multi-project-d0-architecture-decision"
+        task_root = workspace / ".worktrees" / "proj" / task_id
+        repo = task_root / "repo"
+        harness = task_root / ".mds-harness"
+        canonical = harness / "sdlc" / "proj" / "tasks" / task_id
+        repo.mkdir(parents=True)
+        canonical.mkdir(parents=True)
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            context = paths.resolve_task_context_from_cwd()
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(context["task_dir"], canonical)
+        self.assertEqual(context["worktree"], repo)
+        self.assertEqual(context["task_root"], task_root)
+
+    def test_epic_prefixed_slug_falls_back_to_shared(self):
+        workspace = (self.tmp / "epic-shared-context").resolve()
+        task_id = "hermes-multi-project-k1-knowledge-base"
+        task_root = workspace / ".worktrees" / "proj" / task_id
+        repo = task_root / "repo"
+        shared = (workspace / ".mds-harness" / "sdlc" / "proj" / "tasks" /
+                  task_id)
+        repo.mkdir(parents=True)
+        shared.mkdir(parents=True)
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            context = paths.resolve_task_context_from_cwd()
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(context["task_dir"], shared)
+
+    def test_epic_prefixed_and_legacy_ids_do_not_collide(self):
+        workspace = (self.tmp / "epic-legacy-ids").resolve()
+        task_ids = ("hermes-multi-project-h1-homelab-foundation",
+                    "hermes-h1-homelab-foundation")
+        expected = {}
+        for task_id in task_ids:
+            harness = (workspace / ".worktrees" / "proj" / task_id /
+                       ".mds-harness")
+            canonical = harness / "sdlc" / "proj" / "tasks" / task_id
+            canonical.mkdir(parents=True)
+            expected[task_id] = canonical
+
+        for task_id in task_ids:
+            harness = (workspace / ".worktrees" / "proj" / task_id /
+                       ".mds-harness")
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(harness)
+                context = paths.resolve_task_context_from_cwd()
+            finally:
+                os.chdir(old_cwd)
+            self.assertEqual(context["task_dir"], expected[task_id])
+
     def test_malformed_file_uri_is_ignored(self):
         self.assertIsNone(paths._cursor_uri_path("file://[::1"))
         db = self.tmp / "cursor-malformed-uri.db"
