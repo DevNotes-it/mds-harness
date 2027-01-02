@@ -33,10 +33,9 @@ each repo's `docs` config says — there is no global assumption.
   only when it is genuinely unclear.
 - Flows: fast track · task · epic · spike/research · hotfix (see `docs/flows/`).
 - Tag the task type: quick-fix · bug · feature · chore · refactor · docs · devops.
-- Resolve the document gates in `docs/flows/README.md` (task definition /
-  implementation plan / PRD / ADR / PDR / user stories / meeting notes)
-  after inferring the flow and type; a skipped document is recorded in the
-  task definition as the developer's decision.
+- Resolve the document gates in `docs/flows/README.md` after inferring the
+  flow and type; a skipped document is recorded in the task definition as
+  the developer's decision.
 - The developer can name a flow instead, or skip steps. Record every skip in the
   task definition as the developer's decision.
 
@@ -46,10 +45,11 @@ The task-worktree layout and safety rules are defined once in
 `.mds-harness/docs/workspace-layout.md#task-worktrees`. Use that section as
 the single source of truth; do not restate or vary it.
 
-- **Start** (`/mds-start-work`): confirm the flow; create the task worktrees
-  and bare branches defined there; scaffold artifacts in the task harness
-  worktree; add project-repository worktrees on demand; request explicit
-  approval before pushing or opening draft PR/MRs.
+- **Start** (`/mds-start-work`): confirm the flow and type; create the
+  worktrees and bare branches defined there (task worktree or epic
+  planning worktree); scaffold the flow's artifacts and gated documents;
+  add project-repository worktrees on demand; request explicit approval
+  before pushing or opening draft PR/MRs.
 - **Resume** (`/mds-resume-work`): use open draft/ready PR/MRs and each task's
   repository index to show the work's state; recreate a missing worktree from
   its PR branch rather than overwriting an existing path.

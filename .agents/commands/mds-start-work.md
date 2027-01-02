@@ -22,18 +22,18 @@ Start work. Act as the Coordinator (`.mds-harness/.agents/agents/coordinator.md`
    definition.
 4. Resolve the project and every target repository from the config; pick `gh` or `glab` from each repository's `platform`.
 5. Normalize the id per
-   `.mds-harness/docs/workspace-layout.md#task-slugs` (single source of
-   truth): bare `<ticket>-<slug>` for a task, bare `<epic-id>` for an epic.
+   `.mds-harness/docs/workspace-layout.md#task-slugs` (task) or `#epics`
+   (epic) — single source of truth.
 6. Create the worktree root, team harness worktree, and bare branch exactly
    as defined in `.mds-harness/docs/workspace-layout.md#task-worktrees`
    (task) or `#epics` (epic).
 7. Scaffold the artifacts for the flow in the locations defined in
    `.mds-harness/docs/workspace-layout.md` (Task artifacts; Epics), resolve
-   the document gates in `.mds-harness/docs/flows/README.md` (PRD/ADR/PDR/
-   user stories/meeting notes; each document's location from the target
-   repo's `docs` config), and follow the memory contract (one owner per
-   file). Record any skipped document as the developer's decision.
+   the document gates in `.mds-harness/docs/flows/README.md` (each
+   document's location from the target repo's `docs` config), and follow
+   the memory contract (one owner per file). Record any skipped document
+   as the developer's decision.
 8. Add each project-repository worktree under the root on demand, using the
    same bare branch name.
-9. Request explicit approval before remote operations. After approval, commit and push the artifacts and code, open draft PR/MRs from `templates/pr-description.md` (every body starts with the `[BOT]` / `----` marker block the template carries), and record every repository, worktree, branch, and PR/MR in the flow's record (task definition index; for an epic, its README/implementation plan).
+9. Request explicit approval before remote operations. After approval, commit and push the artifacts and code, open draft PR/MRs from `templates/pr-description.md` (every body starts with the `[BOT]` / `----` marker block the template carries), and record every repository, worktree, branch, and PR/MR in the flow's record (task definition index; for an epic, the README/implementation plan/decisions defined in `flows/memory.md`).
 10. Report the flow, task type, worktree root, worktrees, branches, artifact paths, and draft PR/MRs.
