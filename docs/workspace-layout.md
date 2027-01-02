@@ -127,6 +127,23 @@ For new tasks, canonical artifacts live at:
 Task metrics belong in the task's `metrics.jsonl` and rendered `metrics.md`
 under the same task directory.
 
+### Epics
+
+An epic is not a task. Its planning work follows the epic flow in an epic
+planning worktree with the same layout as a task worktree:
+
+```text
+<project-root>/.worktrees/<project>/<epic-id>/
+  .mds-harness/       # team harness repository worktree
+  <repo>/             # project repository worktree, added as needed
+```
+
+The branch in every repository is the bare `<epic-id>` (see Branches and
+Task slugs above). Planning artifacts live under
+`sdlc/<project-id>/epics/<epic-id>/`. After planning is merged, each task
+of the epic gets its own task worktree per Task slugs
+(`<epic-slug>-<local-task-slug>`) and runs the task flow.
+
 ### Resolution and state
 
 The metrics resolver supports a cwd inside the task's `.mds-harness` worktree
@@ -155,12 +172,17 @@ verified.
 
 ### Lifecycle and safety
 
-- `/mds-start-work` creates the task root, worktrees, and branches; every
-  unit of work starts there.
-- The workspace's original repository checkouts — the shared `.mds-harness/`
-  and each registered repository directory — are never modified directly for
-  task work. Changes are made only in the task's worktrees on the task
-  branch.
+- Work that changes code or SDLC artifacts starts in a worktree created per
+  this section: an epic runs the epic flow in an epic planning worktree (see
+  Epics above); a task starts through `/mds-start-work`, which creates the
+  task root, worktrees, and branches. A request that only asks a question or
+  reads state never creates worktrees.
+- The root workspace checkouts — the team harness `.mds-harness/`, the
+  canonical harness clone, and every registered repository directory — stay
+  on their default branch. The harness is brought up to date only through
+  `/mds-update`; a repository only through an explicitly approved
+  fetch/merge. They are never modified directly; all changes are made in the
+  task's worktrees on the task branch.
 - Task artifacts are created before implementation code.
 - Project worktrees are added on demand with the same bare branch name.
 - Push, PR/MR creation, merge, branch deletion, and worktree cleanup require

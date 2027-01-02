@@ -10,7 +10,8 @@ Large work, split into tasks.
 3. Split into tasks; each task runs the [task](task.md) flow with its id
    composed per
    [Workspace layout → Task slugs](../workspace-layout.md#task-slugs).
-4. Merge the planning artifacts to `main`; the planning worktree is cleaned up
+4. Merge the planning artifacts to `main`; the epic planning worktree (see
+   [Workspace layout → Epics](../workspace-layout.md#epics)) is cleaned up
    after explicit approval.
 
 ## Gates
