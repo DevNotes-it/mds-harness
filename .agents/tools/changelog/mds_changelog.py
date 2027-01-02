@@ -28,12 +28,11 @@ COMMIT_RE = re.compile(
     r"(?P<breaking>!)?"
     r":\s*(?P<subject>.+)$"
 )
-BREAKING_FOOTER_RE = re.compile(
-    r"^BREAKING[ -]CHANGE:[ \t]*(?P<description>.*?)"
-    r"(?=^[A-Za-z][A-Za-z0-9-]*:(?:[ \t]|$)|"
-    r"^[A-Za-z][A-Za-z0-9-]*[ \t]+#|\Z)",
-    re.MULTILINE | re.DOTALL,
+BREAKING_FOOTER_RE = re.compile(r"^BREAKING[ -]CHANGE:[ \t]*(.*)$")
+FOOTER_TOKEN_RE = re.compile(
+    r"^[A-Za-z][A-Za-z0-9-]*(?::[ \t]|[ \t]+#)"
 )
+FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 
 BREAKING = "Breaking Changes"
 OTHER = "Other"
@@ -54,11 +53,51 @@ def git(repo, *args):
     ).stdout
 
 
+def _mask_fenced_code(body):
+    masked = []
+    fence = None
+    for line in (body or "").splitlines():
+        match = FENCE_RE.match(line)
+        marker = match.group(1)[0] if match else None
+        if fence is None:
+            if match:
+                fence = marker
+                masked.append("")
+                continue
+            masked.append(line)
+            continue
+        if match and marker == fence:
+            fence = None
+        masked.append("")
+    return masked
+
+
+def _breaking_footers(body):
+    lines = _mask_fenced_code(body)
+    footers = []
+    index = 0
+    while index < len(lines):
+        match = BREAKING_FOOTER_RE.match(lines[index])
+        if match is None:
+            index += 1
+            continue
+        description = [match.group(1).strip()]
+        index += 1
+        while index < len(lines):
+            line = lines[index]
+            if BREAKING_FOOTER_RE.match(line) or FOOTER_TOKEN_RE.match(line):
+                break
+            description.append(line)
+            index += 1
+        footers.append("\n".join(description).strip())
+    return footers
+
+
 def parse_commit(subject, body):
     subject = subject.strip()
-    footer_match = BREAKING_FOOTER_RE.search(body or "")
-    breaking = footer_match is not None
-    footer = footer_match.group("description").strip() if footer_match else ""
+    footers = _breaking_footers(body)
+    breaking = bool(footers)
+    footer = "\n\n".join(footers).strip()
     match = COMMIT_RE.match(subject)
     if match:
         commit = {
@@ -130,7 +169,7 @@ def render_markdown(grouped):
         for c in commits:
             scope = f"**{c['scope']}:** " if c["scope"] else ""
             entry = f"- {scope}{c['subject']} (`{c['hash']}`)"
-            if c["breaking"] and c.get("breaking_change"):
+            if c.get("breaking_change"):
                 footer = c["breaking_change"].replace("\n", "\n  ")
                 entry += f" — {footer}"
             lines.append(entry)

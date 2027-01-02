@@ -43,6 +43,29 @@ def latest_tag(repo):
     return next((tag for tag in output.splitlines() if TAG_RE.fullmatch(tag)), None)
 
 
+def version_key(tag):
+    match = TAG_RE.fullmatch(tag)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def all_release_tags(repo):
+    output = git(repo, "tag", "--list")
+    return [tag for tag in output.splitlines() if TAG_RE.fullmatch(tag)]
+
+
+def validate_version_is_new(repo, tag):
+    existing = all_release_tags(repo)
+    if tag in existing:
+        raise PlanError(f"release tag already exists: {tag}")
+    requested = version_key(tag)
+    conflicts = [item for item in existing if version_key(item) > requested]
+    if conflicts:
+        names = ", ".join(sorted(conflicts, key=version_key))
+        raise PlanError(
+            f"computed release tag {tag} is lower than existing tag(s): {names}"
+        )
+
+
 def commits_since(repo, tag):
     fmt = "%H%x1f%h%x1f%s%x1f%b%x1e"
     rev = f"{tag}..HEAD" if tag else "HEAD"
@@ -105,8 +128,7 @@ def plan_release(repo):
     if bump is None:
         return None
     tag = next_version(last_tag, bump)
-    if git(repo, "tag", "--list", tag).strip():
-        raise PlanError(f"release tag already exists: {tag}")
+    validate_version_is_new(repo, tag)
     notes = changelog.render_markdown(group_for_release(commits))
     notes = notes.replace("# Changelog\n", f"# {tag}\n", 1)
     return {"tag": tag, "bump": bump, "notes": notes, "commits": len(commits)}

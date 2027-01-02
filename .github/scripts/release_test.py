@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import release
@@ -58,6 +59,20 @@ class ReleasePlannerTests(unittest.TestCase):
         self.assertEqual(release.next_version("v1.2.3", "patch"), "v1.2.4")
         self.assertEqual(release.next_version(None, "minor"), "v0.1.0")
 
+    def test_unreachable_higher_tag_blocks_lower_plan(self):
+        def fake_git(repo, *args):
+            if args[:3] == ("tag", "--list", "--merged"):
+                return "v1.0.0\n"
+            if args[0] == "log":
+                return "full\x1fshort\x1ffix: correct bug\x1f\x1e"
+            if args == ("tag", "--list"):
+                return "v1.0.0\nv2.0.0\n"
+            raise AssertionError(args)
+
+        with patch("release.git", side_effect=fake_git):
+            with self.assertRaises(release.PlanError):
+                release.plan_release("repo")
+
     def test_non_conventional_commits_do_not_affect_bump(self):
         output = (
             "full\x1fshort\x1fnot a conventional commit\x1fbody\x1e"
@@ -69,10 +84,49 @@ class ReleasePlannerTests(unittest.TestCase):
         self.assertEqual(release.bump_for(commits), "minor")
 
     def test_non_conventional_breaking_footer_stays_in_other(self):
-        commits = [commit("not a conventional commit", "BREAKING CHANGE: removed API")]
+        commits = [
+            commit("not a conventional commit", "BREAKING CHANGE: removed API\nmigrate to /v2")
+        ]
+        commits[0]["hash"] = "abc1234"
         self.assertIsNone(release.bump_for(commits))
         grouped = release.group_for_release(commits)
         self.assertEqual(list(grouped), [release.changelog.OTHER])
+        notes = release.changelog.render_markdown(grouped)
+        self.assertIn("removed API\n  migrate to /v2", notes)
+        self.assertNotIn("## Breaking Changes", notes)
+
+    def test_multiple_breaking_footers_are_preserved(self):
+        item = commit(
+            "feat: add API",
+            "BREAKING CHANGE: first change\nSigned-off-by: Test User\n"
+            "BREAKING CHANGE: second change\nmigrate to /v2",
+        )
+        item["hash"] = "abc1234"
+        notes = release.changelog.render_markdown(release.group_for_release([item]))
+        self.assertIn("first change", notes)
+        self.assertIn("second change\n  migrate to /v2", notes)
+        self.assertNotIn("Signed-off-by", notes)
+
+    def test_fenced_breaking_example_does_not_trigger_major(self):
+        item = commit(
+            "fix: correct bug",
+            "```text\nBREAKING CHANGE: illustration only\n```",
+        )
+        self.assertFalse(item["breaking"])
+        self.assertEqual(release.bump_for([item]), "patch")
+
+    def test_release_rechecks_main_before_publishing(self):
+        workflow = (Path(__file__).parents[1] / "workflows/release.yml").read_text()
+        release_step = workflow.split(
+            "      - name: Create tag and GitHub release", 1
+        )[1]
+        self.assertLess(
+            release_step.index("git fetch origin main"),
+            release_step.index("gh release create"),
+        )
+        self.assertIn(
+            'if [ "$GITHUB_SHA" != "$(git rev-parse origin/main)" ]', release_step
+        )
 
 
 if __name__ == "__main__":
