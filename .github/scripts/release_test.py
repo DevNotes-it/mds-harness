@@ -115,6 +115,18 @@ class ReleasePlannerTests(unittest.TestCase):
         self.assertFalse(item["breaking"])
         self.assertEqual(release.bump_for([item]), "patch")
 
+    def test_long_fences_ignore_shorter_nested_fences(self):
+        for marker in ("`", "~"):
+            with self.subTest(marker=marker):
+                item = commit(
+                    "fix: correct bug",
+                    f"{marker * 4}text\n{marker * 3}\n"
+                    "BREAKING CHANGE: illustration only\n"
+                    f"{marker * 4}",
+                )
+                self.assertFalse(item["breaking"])
+                self.assertEqual(release.bump_for([item]), "patch")
+
     def test_release_rechecks_main_before_publishing(self):
         workflow = (Path(__file__).parents[1] / "workflows/release.yml").read_text()
         release_step = workflow.split(

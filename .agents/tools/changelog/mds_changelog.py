@@ -32,7 +32,7 @@ BREAKING_FOOTER_RE = re.compile(r"^BREAKING[ -]CHANGE:[ \t]*(.*)$")
 FOOTER_TOKEN_RE = re.compile(
     r"^[A-Za-z][A-Za-z0-9-]*(?::[ \t]|[ \t]+#)"
 )
-FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 
 BREAKING = "Breaking Changes"
 OTHER = "Other"
@@ -58,16 +58,22 @@ def _mask_fenced_code(body):
     fence = None
     for line in (body or "").splitlines():
         match = FENCE_RE.match(line)
-        marker = match.group(1)[0] if match else None
         if fence is None:
             if match:
-                fence = marker
+                marker = match.group(1)
+                fence = (marker[0], len(marker))
                 masked.append("")
                 continue
             masked.append(line)
             continue
-        if match and marker == fence:
-            fence = None
+        if match:
+            marker = match.group(1)
+            if (
+                marker[0] == fence[0]
+                and len(marker) >= fence[1]
+                and not match.group(2).strip()
+            ):
+                fence = None
         masked.append("")
     return masked
 
